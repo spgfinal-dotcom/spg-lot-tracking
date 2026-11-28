@@ -33,7 +33,7 @@ input:focus,select:focus{border-color:var(--teal)}input[readonly]{background:var
 .scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
 th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;white-space:nowrap}
-th{background:var(--soft);color:var(--accent);font-size:12px}tr:last-child td{border-bottom:0}tr:hover td{background:var(--soft)}td.n{text-align:right}
+th{background:var(--soft);color:var(--accent);font-size:12px}tr:last-child td{border-bottom:0}tr:hover td{background:var(--soft)}th.n,td.n{text-align:center}
 .neg{color:var(--bad);font-weight:700}.ok{color:var(--good)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);color:var(--mut);font-size:13px}
@@ -192,7 +192,15 @@ const late=k==="bht"||k==="bst";$("fOp").hidden=S.ops.length<2;$("fMc").hidden=l
 const entries=l=>Object.entries(l.entries||{}).filter(([,e])=>e).map(([id,e])=>({id,...e,lotId:l.id,lot:label(l)}));
 const all=()=>Object.values(lots).flatMap(entries).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
 function totals(l,skip){let made=0,scrap=0;for(const e of entries(l))if(uses(e.op)&&e.id!==skip){made+=+e.kg||0;scrap+=+e.scrap||0}return{made,scrap,bal:Math.round((l.kg-made-scrap)*1000)/1000}}
-const table=(id,head,rows,empty)=>{$(id).innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.join("")||`<tr><td colspan="${head.length}" class="mut">${esc(empty)}</td></tr>`)};
+// Shared table formatting: match each header to the alignment of its cells.
+const table=(id,head,rows,empty)=>{
+ const t=$(id);
+ t.innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.join("")||`<tr><td colspan="${head.length}" class="mut">${esc(empty)}</td></tr>`);
+ if(rows.length){
+  const columns=Array.from(t.rows[0].cells), body=Array.from(t.rows).slice(1);
+  columns.forEach((h,i)=>{if(body.some(r=>r.cells[i]?.classList.contains("n")))h.classList.add("n")});
+ }
+};
 const td=v=>"<td>"+esc(v)+"</td>",num=(v,c="")=>`<td class="n ${c}">${esc(v)}</td>`;
 const acts=(k,id,lot)=>canWrite?`<td><button data-a="e${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">Edit</button> <button data-a="d${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">${armed===k+id?"Tap again to delete":"Delete"}</button></td>`:"<td></td>";
 const PH=["Date","Lot No.","Size","Part Number","Description","Operation","Machine","Kg","Nos","Scrap Kg","Scrap %","Vendor","Process","Challan"];
@@ -365,7 +373,7 @@ const group=k=>cfg.chem?.[k]?.group||"COMMON";
 const base=(M,k)=>group(k)==="COMMON"?M.total:M.kg[group(k)]||0;
 const perKg=(M,t)=>Object.keys(M.use).reduce((a,k)=>(group(k)==="COMMON"||group(k)===t)&&base(M,k)?a+M.cost[k]/base(M,k):a,0);
 const stat=a=>a.map(([n,v])=>`<div>${esc(n)}<b>${esc(v)}</b></div>`).join("");
-const rows=(id,head,data,empty)=>table(id,head,data.map(r=>"<tr>"+r.map((v,i)=>i?num(v):td(v)).join("")+"</tr>"),empty);
+const rows=(id,head,data,empty)=>table(id,head,data.map(r=>"<tr>"+r.map((v,i)=>(i===0||(id==="cTab"&&i===1)||(id==="mDay"&&i===6))?td(v):num(v)).join("")+"</tr>"),empty);
 function calc(){const M=month($("cMonth").value),t=$("cType").value,q=+$("cKg").value||0,ok=M.kg[t]>0;
 const list=ok?chems().filter(([k])=>M.use[k]&&(group(k)==="COMMON"||group(k)===t)&&base(M,k)).map(([k,c])=>{const use=M.use[k]/base(M,k)*q;return{n:c.name,use,rate:c.rate,cost:use*c.rate,g:group(k)}}):[];
 const ch=list.reduce((a,x)=>a+x.cost,0),mp=ok?M.man/M.total*q:0,el=ok?M.elec/M.total*q:0,tot=ch+mp+el;
