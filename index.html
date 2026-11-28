@@ -1,397 +1,34 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><style>body{margin:0}[hidden]{display:none!important}</style>
 <title>SPG Lot Tracking</title>
-<script>try{var t=localStorage.getItem("spg-theme");if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem("spg-side")==="1")document.documentElement.classList.add("collapsed")}catch(e){}</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script>
-(function(){
- const cfg=window.SPG_CONFIG||{};
- const ready=window.supabase&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||'')&&cfg.key&& !cfg.key.includes('YOUR-') && cfg.key.startsWith('sb_publishable_');
- const client=ready?window.supabase.createClient(cfg.url,cfg.key):null;
- const real=window.fetch.bind(window);
- function res(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})}
- function locked(){window.__spgLogin=1;document.dispatchEvent(new Event('spg-login'));return res({error:'Sign in required'},401)}
- window.fetch=async function(u,o){
-   if(typeof u!=='string'||!u.startsWith('api.php?c='))return real(u,o);
-   const c=new URL(u,location.href).searchParams.get('c');
-   if(!client)return res({error:'Supabase is not configured. Check config.js.'},503);
-   try{
-     if(c==='login'){
-       const b=JSON.parse(o.body);
-       const {error}=await client.auth.signInWithPassword({email:b.username,password:b.password});
-       if(error)return res({error:error.message},400);
-       window.__spgLogin=0;return res({ok:true});
-     }
-     const {data:{session},error:authErr}=await client.auth.getSession();
-     if(authErr||!session)return locked();
-     if(!['lots','sw_lots','plating_cfg','plating_days'].includes(c))return res({error:'Unknown collection'},400);
-     if(o&&o.method==='POST'){
-       const b=JSON.parse(o.body);
-       const {error}=await client.rpc('spg_write',{p_collection:c,p_id:b.id,p_op:b.op,p_data:b.data??null});
-       if(error)return res({error:error.message},400);
-     }
-     const {data,error}=await client.rpc('spg_read',{p_collection:c});
-     if(error){if(error.code==='PGRST301'||error.code==='42501')return locked();return res({error:error.message},400)}
-     window.__spgLogin=0;
-     const lv=document.getElementById('loginView');if(lv)lv.hidden=true;
-     return res(data||{});
-   }catch(e){return res({error:e.message||'Network error'},503)}
- };
- window.spgLogout=async function(){if(client){const {error}=await client.auth.signOut({scope:'local'});if(error){alert('Could not sign out. Please try again.');return}}location.reload()};
- if(client)client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){location.reload()}});
-})();
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: premium manufacturing ERP: calm, dense, precise.
-   IDEA: an MES/ERP console for a fastener plant: navy sidebar of process steps, white work cards, live KPIs.
-   PICTURE: dashboard KPIs, daily production bars, operation mix donut and lot consumption rings.
-   COLOUR/TYPE: Royal Blue #2563EB primary, Navy #0F172A sidebar, #F1F5F9 page, white cards, status green/amber/red; Inter.
-   LAYOUT: fixed sidebar (collapsible), sticky top bar, page header, card grid; drawer below 1024px. */
-:root{--pri:#2563EB;--pri6:#1D4ED8;--pri50:#EFF6FF;--pri100:#DBEAFE;--side:#0F172A;--side2:#1E293B;--bg:#F1F5F9;--card:#FFFFFF;--bd:#E2E8F0;--bd2:#CBD5E1;--tx:#0F172A;--tx2:#334155;--mut:#64748B;--th:#F8FAFC;--hov:#F8FAFC;--ok:#10B981;--okt:#047857;--okb:#ECFDF5;--warn:#F59E0B;--warnt:#B45309;--warnb:#FFFBEB;--err:#EF4444;--errt:#B91C1C;--errb:#FEF2F2;--ring:rgba(37,99,235,.16);--sh:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06);--sh2:0 10px 30px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.06);--sw:264px;color-scheme:light}
-:root[data-theme="dark"]{--pri:#3B82F6;--pri6:#2563EB;--pri50:rgba(59,130,246,.12);--pri100:rgba(59,130,246,.22);--side:#0B1120;--side2:#1E293B;--bg:#0F172A;--card:#152033;--bd:#23314A;--bd2:#334563;--tx:#E2E8F0;--tx2:#CBD5E1;--mut:#94A3B8;--th:#1A2740;--hov:#1A2740;--okt:#34D399;--okb:rgba(16,185,129,.14);--warnt:#FBBF24;--warnb:rgba(245,158,11,.14);--errt:#F87171;--errb:rgba(239,68,68,.14);--ring:rgba(59,130,246,.28);--sh:0 1px 2px rgba(0,0,0,.3);--sh2:0 12px 32px rgba(0,0,0,.45);color-scheme:dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pri:#3B82F6;--pri6:#2563EB;--pri50:rgba(59,130,246,.12);--pri100:rgba(59,130,246,.22);--side:#0B1120;--side2:#1E293B;--bg:#0F172A;--card:#152033;--bd:#23314A;--bd2:#334563;--tx:#E2E8F0;--tx2:#CBD5E1;--mut:#94A3B8;--th:#1A2740;--hov:#1A2740;--okt:#34D399;--okb:rgba(16,185,129,.14);--warnt:#FBBF24;--warnb:rgba(245,158,11,.14);--errt:#F87171;--errb:rgba(239,68,68,.14);--ring:rgba(59,130,246,.28);--sh:0 1px 2px rgba(0,0,0,.3);--sh2:0 12px 32px rgba(0,0,0,.45);color-scheme:dark}}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;font-feature-settings:"cv11","calt" 0;overflow-x:clip}
-button,input,select,textarea,table{font:inherit;color:inherit;font-feature-settings:"cv11","calt" 0}
-.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-button *{pointer-events:none}
-:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
-.legacy,#bolt>nav,#sw>nav,#pl>nav,#msg{display:none!important}
-
-/* ---------- sidebar ---------- */
-.side{position:fixed;inset:0 auto 0 0;width:var(--sw);background:var(--side);color:#CBD5E1;display:flex;flex-direction:column;z-index:40;transition:width .2s ease,transform .2s ease;border-right:1px solid rgba(255,255,255,.04)}
-.sb-brand{display:flex;align-items:center;gap:12px;height:64px;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.06);flex:none}
-.logo{width:36px;height:36px;border-radius:10px;background:var(--pri);display:grid;place-items:center;color:#fff;flex:none}
-.logo .i{width:20px;height:20px}
-.sb-name{line-height:1.2;white-space:nowrap;overflow:hidden}.sb-name b{display:block;color:#fff;font-size:15px;font-weight:700}.sb-name span{font-size:12px;color:#94A3B8}
-.sb-nav{flex:1;overflow-y:auto;padding:14px 12px;scrollbar-width:thin;scrollbar-color:#334155 transparent}
-.sb-g{font-size:11.5px;font-weight:600;color:#64748B;padding:14px 12px 6px;white-space:nowrap}
-.sb-g:first-child{padding-top:2px}
-.sb-i{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;border:0;background:transparent;color:#CBD5E1;padding:9px 12px;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;text-align:left;white-space:nowrap;transition:background .2s,color .2s;min-height:40px}
-.sb-i:hover{background:rgba(255,255,255,.06);color:#fff}
-.sb-i.on{background:var(--pri);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.35)}
-.sb-i span{overflow:hidden;text-overflow:ellipsis}
-.sb-foot{padding:14px 16px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px;flex:none}
-.iatf{display:flex;align-items:center;gap:10px;font-size:12px;color:#94A3B8;white-space:nowrap;overflow:hidden}
-.iatf .i{color:var(--ok)}.iatf b{display:block;color:#E2E8F0;font-weight:600}
-.collapsed .side{--sw:76px;width:76px}
-.collapsed .sb-name,.collapsed .sb-i span,.collapsed .iatf div{display:none}
-.collapsed .sb-g{font-size:0;padding:10px 0 6px;margin:0 14px;border-top:1px solid rgba(255,255,255,.07)}
-.collapsed .sb-g:first-child{border:0;padding:0}
-.collapsed .sb-i{justify-content:center;padding:10px}
-.collapsed .sb-brand{padding:0 20px}
-.scrim{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:35;opacity:0;pointer-events:none;transition:opacity .2s}
-
-/* ---------- top bar ---------- */
-.shell{margin-left:var(--sw);transition:margin .2s ease;min-height:100vh;display:flex;flex-direction:column}
-.collapsed .shell{margin-left:76px}
-.top{position:sticky;top:0;z-index:30;height:64px;display:flex;align-items:center;gap:14px;padding:0 24px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--bd)}
-.ibtn{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx2);cursor:pointer;transition:background .2s,border-color .2s,color .2s;flex:none;padding:0;min-height:0}
-.ibtn:hover{background:var(--hov);border-color:var(--bd2);color:var(--tx)}
-.crumb{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mut);white-space:nowrap;overflow:hidden}
-.crumb b{color:var(--tx);font-weight:600}.crumb .i{width:14px;height:14px}
-.qs{position:relative;margin-left:auto;width:min(340px,32vw)}
-.qs .i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);width:16px;height:16px}
-.qs input{width:100%;height:38px;padding:0 54px 0 36px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);font-size:13.5px;transition:border-color .2s,box-shadow .2s,background .2s}
-.qs input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px var(--ring);background:var(--card)}
-.qs kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--bd);border-radius:6px;padding:1px 6px;background:var(--card)}
-.qs ul{position:absolute;top:44px;left:0;right:0;margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh2);max-height:340px;overflow:auto}
-.qs li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
-.qs li small{margin-left:auto;color:var(--mut);font-size:12px}
-.qs li.on,.qs li:hover{background:var(--pri50);color:var(--pri)}
-.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--th);color:var(--mut);border:1px solid var(--bd);white-space:nowrap}
-.pill i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
-.pill.live{color:var(--okt);background:var(--okb);border-color:transparent}.pill.live i{background:var(--ok);box-shadow:0 0 0 3px rgba(16,185,129,.2)}
-.pill.off{color:var(--errt);background:var(--errb);border-color:transparent}.pill.off i{background:var(--err)}
-.who{display:flex;align-items:center;gap:10px;padding-left:14px;border-left:1px solid var(--bd)}
-.ava{width:36px;height:36px;border-radius:50%;background:var(--pri100);color:var(--pri);display:grid;place-items:center;font-weight:700;font-size:13px}
-.who div{line-height:1.25;font-size:13px}.who small{color:var(--mut);font-size:12px}
-
-/* ---------- page ---------- */
-main{padding:24px;flex:1;width:100%;max-width:1680px;margin:0 auto}
-.demo{background:var(--warnb);color:var(--warnt);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:10px 14px;font-size:13px;font-weight:500;margin-bottom:18px}
-.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
-.ph h1{margin:0;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
-.ph p{margin:4px 0 0;color:var(--mut);font-size:14px;max-width:72ch}
-.ph .date{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;box-shadow:var(--sh)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--sh)}
-.ch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:16px 20px;border-bottom:1px solid var(--bd)}
-.ch h3{margin:0;font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}
-.ch h3 .cnt{font-size:12px;font-weight:600;color:var(--mut);background:var(--th);border:1px solid var(--bd);border-radius:999px;padding:1px 8px}
-.ch .sub{font-size:12.5px;color:var(--mut);font-weight:400}
-section{display:flex;flex-direction:column;gap:20px}
-section>h2{display:none}
-
-/* ---------- forms ---------- */
-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 18px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px 24px;box-shadow:var(--sh);position:relative;transition:border-color .2s,box-shadow .2s}
-form:has([data-cancel]:not([hidden])),form:has(#pCancel:not([hidden])),form:has(#rCancel:not([hidden])){border-color:var(--warn);box-shadow:0 0 0 4px rgba(245,158,11,.12)}
-form:has([data-cancel]:not([hidden]))::before,form:has(#pCancel:not([hidden]))::before,form:has(#rCancel:not([hidden]))::before{content:"Editing a saved record — save changes or cancel";grid-column:1/-1;display:flex;align-items:center;gap:8px;background:var(--warnb);color:var(--warnt);font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px}
-.grp{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--tx);margin-top:6px}
-.grp::after{content:"";flex:1;height:1px;background:var(--bd)}
-.grp:first-child{margin-top:0}
-.grp .i{width:16px;height:16px;color:var(--pri)}
-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--tx2)}
-label:has([required])>.lt::after{content:" *";color:var(--err)}
-label small{font-weight:400;font-size:12px;color:var(--mut)}
-input,select{height:42px;padding:0 12px;border:1px solid var(--bd2);border-radius:10px;background:var(--card);color:var(--tx);font-size:14px;width:100%;transition:border-color .2s,box-shadow .2s,background .2s}
-select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
-input:hover,select:hover{border-color:#94A3B8}
-input:focus,select:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px var(--ring)}
-input::placeholder{color:#94A3B8}
-input[type=number]{font-variant-numeric:tabular-nums}
-input[readonly],select:disabled{background:var(--th);color:var(--mut);cursor:default}
-#pDesc[readonly]{color:var(--tx);font-weight:600}
+/* Layout: shop-floor register. Title block, four tabs, form above ruled table */
+:root{--bg:#f3f5f7;--card:#fff;--fg:#17212b;--mut:#586674;--line:#c9d1da;--accent:#1f4e78;--on:#fff;--entry:#fff6d6;--bad:#a92222;--good:#1d6b45}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161c;--card:#19212a;--fg:#e4eaf0;--mut:#9baab8;--line:#33414f;--accent:#7fb2e0;--on:#0d1620;--entry:#2c2916;--bad:#ff8f87;--good:#79d3a5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11161c;--card:#19212a;--fg:#e4eaf0;--mut:#9baab8;--line:#33414f;--accent:#7fb2e0;--on:#0d1620;--entry:#2c2916;--bad:#ff8f87;--good:#79d3a5;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+header{border:2px solid var(--accent);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;background:var(--card)}
+h1{font-size:18px;margin:0;color:var(--accent)}h2{font-size:16px;margin:20px 0 8px}small,.mut{color:var(--mut)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+button{font:inherit;padding:8px 14px;border:1px solid var(--accent);background:var(--card);color:var(--accent);cursor:pointer}
+button.on,button.main{background:var(--accent);color:var(--on)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);padding:12px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);min-width:0}
+input,select{font:inherit;padding:8px;border:1px solid var(--line);background:var(--entry);color:var(--fg);width:100%;box-sizing:border-box}
 .wide{grid-column:1/-1}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-form .bar{padding-top:6px;border-top:1px solid var(--bd);margin-top:2px;padding-top:18px}
-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--bd2);background:var(--card);color:var(--tx2);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s,color .2s,box-shadow .2s;white-space:nowrap}
-button:hover{background:var(--hov);border-color:#94A3B8;color:var(--tx)}
-button.main{background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3),inset 0 1px 0 rgba(255,255,255,.12);padding:0 20px}
-button.main:hover{background:var(--pri6);border-color:var(--pri6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.3)}
-button:disabled{opacity:.5;cursor:not-allowed}
-section>.bar{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 20px;box-shadow:var(--sh)}
-section>.bar label{min-width:260px}
-section>.bar button:not(.main){color:var(--pri);border-color:var(--pri100);background:var(--pri50)}
-section>.bar button:not(.main):hover{background:var(--pri100)}
-#dChem label{background:var(--th);padding:10px;border-radius:10px;border:1px solid var(--bd)}
-
-/* ---------- tables ---------- */
-.scroll{overflow:auto;max-height:68vh}
-.tcard .scroll{border-radius:0 0 14px 14px}
-form .scroll{border:1px solid var(--bd);border-radius:12px}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
-th,td{padding:11px 16px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--bd)}
-th{position:sticky;top:0;z-index:2;background:var(--th);color:var(--mut);font-weight:600;font-size:12.5px}
-td{color:var(--tx2)}
-tr:last-child td{border-bottom:0}
-tbody tr,table tr{transition:background .2s}
-tr:hover td{background:var(--hov)}
-td.n{text-align:right;color:var(--tx)}
-th:has(+th:last-child:empty),td.n{font-feature-settings:"tnum"}
-td[colspan].mut{text-align:center;color:var(--mut);padding:40px 16px;white-space:normal}
-td button{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
-td button[data-a^=e],td button[data-w=e]{color:var(--pri);border-color:var(--pri100);background:var(--pri50)}
-td button[data-a^=e]:hover,td button[data-w=e]:hover{background:var(--pri100)}
-td button[data-a^=d],td button[data-w=d],#dDel{color:var(--errt);border-color:transparent;background:var(--errb)}
-td button[data-a^=d]:hover,td button[data-w=d]:hover,#dDel:hover{background:var(--err);color:#fff}
-td input,td select{height:36px;font-size:13.5px}
-.neg{color:var(--errt)!important;font-weight:600}
-#mt th:first-child,#mt td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--bd)}
-#mt th:first-child{z-index:3;background:var(--th)}
-.tsearch{position:relative;display:block;width:min(280px,100%)}
-.tsearch .i{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut)}
-.tsearch input{height:36px;padding-left:34px;font-size:13px;background:var(--bg);border-color:var(--bd)}
-.tsearch input:focus{background:var(--card)}
-.nores td{text-align:center;color:var(--mut);padding:28px}
-.b{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.b::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
-.b-blue{background:var(--pri50);color:var(--pri)}.b-ok{background:var(--okb);color:var(--okt)}.b-warn{background:var(--warnb);color:var(--warnt)}.b-err{background:var(--errb);color:var(--errt)}
-.b-ind{background:rgba(99,102,241,.1);color:#4F46E5}.b-sky{background:rgba(14,165,233,.1);color:#0369A1}.b-org{background:rgba(249,115,22,.1);color:#C2410C}.b-cyan{background:rgba(6,182,212,.1);color:#0E7490}.b-slate{background:var(--th);color:var(--tx2)}
-:root[data-theme=dark] .b-ind{color:#A5B4FC}:root[data-theme=dark] .b-sky{color:#7DD3FC}:root[data-theme=dark] .b-org{color:#FDBA74}:root[data-theme=dark] .b-cyan{color:#67E8F9}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .b-ind{color:#A5B4FC}:root:not([data-theme=light]) .b-sky{color:#7DD3FC}:root:not([data-theme=light]) .b-org{color:#FDBA74}:root:not([data-theme=light]) .b-cyan{color:#67E8F9}}
-
-/* ---------- KPI & stats ---------- */
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}@media(min-width:1560px){.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.kpi{padding:18px 20px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .2s,transform .2s,border-color .2s}
-.kpi:hover{box-shadow:var(--sh2);border-color:var(--bd2)}
-.kpi .kh{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-size:13px;font-weight:500}
-.kic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pri50);color:var(--pri)}
-.kic.g{background:var(--okb);color:var(--okt)}.kic.a{background:var(--warnb);color:var(--warnt)}.kic.r{background:var(--errb);color:var(--errt)}.kic.s{background:rgba(14,165,233,.1);color:#0EA5E9}.kic.v{background:rgba(99,102,241,.1);color:#6366F1}
-.kpi .kv{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;color:var(--tx)}
-.kpi .kv small{font-size:14px;font-weight:500;color:var(--mut);margin-left:4px}
-.kpi .kf{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
-.tr{display:inline-flex;align-items:center;gap:3px;font-weight:600;padding:1px 7px;border-radius:999px;font-size:12px}
-.tr.up{background:var(--okb);color:var(--okt)}.tr.dn{background:var(--errb);color:var(--errt)}.tr.fl{background:var(--th);color:var(--mut)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
-.stats div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px 16px 70px;box-shadow:var(--sh);font-size:13px;color:var(--mut);font-weight:500;position:relative;transition:box-shadow .2s}
-.stats div:hover{box-shadow:var(--sh2)}
-.stats div::before{content:"";position:absolute;left:18px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:12px;background:var(--pri50) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 14 4-4'/%3E%3Cpath d='M3.34 19a10 10 0 1 1 17.32 0'/%3E%3C/svg%3E") center no-repeat}
-.stats b{display:block;font-size:24px;font-weight:700;color:var(--tx);letter-spacing:-.02em;margin-top:2px;white-space:nowrap}
-.stats b.neg{color:var(--errt)}
-#tInfo,#wInfo{display:flex;align-items:center;gap:10px;background:var(--pri50);border:1px solid var(--pri100);color:var(--tx2);border-radius:12px;padding:12px 16px;font-weight:500}
-#tInfo::before,#wInfo::before{content:"i";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:12px;font-weight:700;flex:none}
-#cNote{display:block;color:var(--mut);font-size:12.5px;margin-top:-8px}
-
-/* ---------- dashboard ---------- */
-.dgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
-.dgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.cb{padding:16px 20px 20px}
-.fig{position:relative;height:300px}
-.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.seg{display:inline-flex;background:var(--th);border:1px solid var(--bd);border-radius:10px;padding:3px}
-.seg button{height:28px;border:0;background:transparent;padding:0 12px;font-size:12.5px;color:var(--mut);border-radius:7px}
-.seg button.on{background:var(--card);color:var(--tx);box-shadow:var(--sh)}
-.lgd{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
-.lgd span{display:inline-flex;align-items:center;gap:6px}.lgd i{width:10px;height:10px;border-radius:3px}
-.tip{position:absolute;pointer-events:none;background:var(--side);color:#E2E8F0;border-radius:10px;padding:10px 12px;font-size:12.5px;box-shadow:var(--sh2);white-space:nowrap;z-index:5;transform:translate(-50%,-100%);margin-top:-10px;transition:opacity .15s}
-.tip b{color:#fff}.tip div{display:flex;align-items:center;gap:6px}.tip i{width:8px;height:8px;border-radius:2px;display:inline-block}
-.donut{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.donut svg{width:170px;height:170px;flex:none}
-.dl{flex:1;display:flex;flex-direction:column;gap:8px;min-width:150px}
-.dl div{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2)}.dl i{width:10px;height:10px;border-radius:3px;flex:none}.dl b{margin-left:auto;font-weight:600;color:var(--tx)}.dl small{color:var(--mut);width:42px;text-align:right}
-.rings{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
-.ring{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--bd);border-radius:12px;text-align:center;transition:border-color .2s,box-shadow .2s;cursor:pointer;background:var(--card)}
-.ring:hover{border-color:var(--pri);box-shadow:0 0 0 4px var(--ring)}
-.ring svg{width:84px;height:84px}
-.ring b{font-size:13px;color:var(--tx);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring small{font-size:12px;color:var(--mut)}
-.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;margin:10px 0}
-.hb .tk{height:10px;border-radius:999px;background:var(--th);overflow:hidden}.hb .tk i{display:block;height:100%;border-radius:999px;background:var(--pri);transition:width .4s}
-.hb b{font-weight:600;white-space:nowrap}
-.empty{padding:36px 16px;text-align:center;color:var(--mut);font-size:13.5px}
-.empty .i{width:28px;height:28px;color:var(--bd2);display:block;margin:0 auto 8px}
-.link{border:0;background:none;color:var(--pri);height:auto;padding:0;font-size:13px}
-.link:hover{background:none;color:var(--pri6);text-decoration:underline}
-
-/* ---------- toasts & modal ---------- */
-.toasts{position:fixed;right:20px;bottom:20px;z-index:80;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 40px))}
-.toast{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 14px 14px 16px;box-shadow:var(--sh2);font-size:13.5px;color:var(--tx2);animation:tin .2s ease}
-.toast .ti{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}
-.toast.ok .ti{background:var(--okb);color:var(--ok)}.toast.err .ti{background:var(--errb);color:var(--err)}.toast.warn .ti{background:var(--warnb);color:var(--warn)}.toast.info .ti{background:var(--pri50);color:var(--pri)}
-.toast b{display:block;color:var(--tx);font-size:14px;margin-bottom:1px}
-.toast .x{margin-left:auto;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--mut)}
-.toast.out{opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
-@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--tx);box-shadow:0 24px 60px rgba(15,23,42,.3);width:min(440px,calc(100vw - 32px))}
-dialog::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(2px)}
-dialog[open]{animation:tin .2s ease}
-.md{padding:24px}
-.md .mi{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--errb);color:var(--err);margin-bottom:14px}
-.md h3{margin:0 0 6px;font-size:17px}.md p{margin:0;color:var(--mut);font-size:14px}
-.mf{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;background:var(--th);border-top:1px solid var(--bd);border-radius:0 0 16px 16px}
-.danger{background:var(--err)!important;border-color:var(--err)!important;color:#fff!important}
-.danger:hover{background:#DC2626!important}
-
-/* ---------- login ---------- */
-.login{position:fixed;inset:0;z-index:90;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:var(--card)}
-.lg-l{background:var(--side);color:#CBD5E1;padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
-.lg-l::after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(37,99,235,.14)}
-.lg-l h2{color:#fff;font-size:34px;line-height:1.15;margin:0 0 14px;letter-spacing:-.02em;max-width:16ch}
-.lg-l p{max-width:44ch;margin:0;color:#94A3B8;font-size:15px}
-.lg-feat{display:grid;gap:14px;margin-top:32px;position:relative;z-index:1}
-.lg-feat div{display:flex;gap:12px;align-items:center;font-size:14px;color:#E2E8F0}
-.lg-feat span{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);display:grid;place-items:center;color:#60A5FA}
-.lg-r{display:grid;place-items:center;padding:32px;background:var(--bg)}
-.lg-card{width:min(400px,100%);padding:32px}
-.lg-card h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}.lg-card>p{margin:0 0 24px;color:var(--mut)}
-.lg-card form{display:flex;flex-direction:column;gap:16px;padding:0;border:0;box-shadow:none;background:none}
-.lg-card button.main{height:44px;width:100%;margin-top:4px}
-.pw{position:relative}.pw input{padding-right:44px}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);height:34px;width:36px;padding:0;border:0;background:none;color:var(--mut)}
-.login .sb-name{display:block!important}
-.lg-err{color:var(--errt);background:var(--errb);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:500}
-.lg-foot{margin-top:24px;font-size:12px;color:var(--mut);text-align:center}
-
-/* ---------- responsive ---------- */
-@media (max-width:1280px){.dgrid3{grid-template-columns:minmax(0,1fr)}.dgrid3>.card{grid-column:auto!important}.who div{display:none}}
-@media (max-width:1100px){.dgrid{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:1023px){.side,.collapsed .side{width:280px;--sw:280px;transform:translateX(-100%)}
- .collapsed .sb-name,.collapsed .sb-i span,.collapsed .iatf div{display:block}.collapsed .sb-i{justify-content:flex-start;padding:9px 12px}.collapsed .sb-g{font-size:11.5px;padding:14px 12px 6px;margin:0;border:0}
- .shell,.collapsed .shell{margin-left:0}.drawer .side{transform:none;box-shadow:var(--sh2)}.drawer .scrim{opacity:1;pointer-events:auto}
- .qs{width:min(300px,40vw)}}
-@media (max-width:760px){main{padding:16px}.top{padding:0 12px;gap:10px}.qs{display:none}.crumb span.g{display:none}.pill .t{display:none}.pill{padding:0 10px}.who{display:none}
- .dgrid3{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:14px}.kpi .kv{font-size:22px}.kic{width:34px;height:34px}
- form{padding:16px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}section>.bar label{min-width:0;flex:1 1 100%}.ch{padding:14px 16px}.tsearch{width:100%}
- .login{grid-template-columns:minmax(0,1fr)}.lg-l{display:none}.ph h1{font-size:20px}th,td{padding:10px 12px}.fig{height:240px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-@media print{.side,.top,.scrim,form,.toasts,section>.bar button,td button,.tsearch{display:none!important}.shell{margin:0!important}body{background:#fff}.card{box-shadow:none}.scroll{max-height:none;overflow:visible}th{position:static}}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}th{color:var(--accent)}td.n{text-align:right}
+.neg{color:var(--bad);font-weight:700}.ok{color:var(--good)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.stats div{background:var(--card);border:1px solid var(--line);padding:10px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#msg{min-height:22px;margin:8px 0;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="i-dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
-<symbol id="i-factory" viewBox="0 0 24 24"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></symbol>
-<symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
-<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
-<symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
-<symbol id="i-coil" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
-<symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
-<symbol id="i-drops" viewBox="0 0 24 24"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></symbol>
-<symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
-<symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></symbol>
-<symbol id="i-clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
-<symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
-<symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
-<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
-<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
-<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
-<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></symbol>
-<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
-<symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
-<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
-<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
-<symbol id="i-ware" viewBox="0 0 24 24"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/></symbol>
-<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
-<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
-<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M8 2h8v5H8z"/><path d="M10 7h4v15h-4z"/><path d="m10 11 4-1.5M10 15l4-1.5M10 19l4-1.5"/></symbol>
-<symbol id="i-washer" viewBox="0 0 24 24"><path d="M16.5 4.2A9 9 0 1 1 8 4"/><path d="M14.2 9a3.5 3.5 0 1 1-4.3.1"/><path d="m8 4 2 5M16.5 4.2 14.2 9"/></symbol>
-<symbol id="i-beaker" viewBox="0 0 24 24"><path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/></symbol>
-<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
-<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
-</svg>
-
-<!-- login (shown when the server asks for sign-in, or at #login) -->
-<div class="login" id="loginView">
- <div class="lg-l">
-  <div style="display:flex;align-items:center;gap:12px;position:relative;z-index:1"><div class="logo"><svg class="i"><use href="#i-bolt"/></svg></div><div class="sb-name"><b>SPG Auto Components</b><span>Pvt. Ltd.</span></div></div>
-  <div style="position:relative;z-index:1"><h2>Production and lot traceability, in one place.</h2><p>Screw &amp; bolt, spring washer and plating records for every RM lot, shared live across the plant.</p>
-   <div class="lg-feat"><div><span><svg class="i"><use href="#i-route"/></svg></span>Lot tracking from RM to finished part</div><div><span><svg class="i"><use href="#i-gauge"/></svg></span>Live RM balance and scrap rate</div><div><span><svg class="i"><use href="#i-shield"/></svg></span>IATF 16949 : 2016 · Doc No. SPG/PR/01</div></div></div>
-  <div style="font-size:12.5px;color:#64748B;position:relative;z-index:1">© SPG Auto Components Pvt. Ltd.</div>
- </div>
- <div class="lg-r"><div class="card lg-card">
-  <h1>Sign in</h1><p>Welcome back. Enter your details to continue.</p>
-  <form id="loginForm" autocomplete="on">
-   <label><span class="lt">Email address</span><input id="lgUser" name="username" type="email" autocomplete="username" required></label>
-   <label><span class="lt">Password</span><span class="pw"><input id="lgPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="lgEye" aria-label="Show password"><svg class="i"><use href="#i-eye"/></svg></button></span></label>
-   <div class="lg-err" id="lgErr" hidden></div>
-   <button class="main" id="lgGo"><svg class="i"><use href="#i-lock"/></svg>Sign in</button>
-  </form>
-  <div class="lg-foot">SPG Lot Tracking · Authorised users only</div>
- </div></div>
-</div>
-
-<aside class="side" id="side" aria-label="Main menu">
- <div class="sb-brand"><div class="logo"><svg class="i"><use href="#i-bolt"/></svg></div><div class="sb-name"><b>SPG Auto Components</b><span>Lot Tracking ERP</span></div></div>
- <div class="sb-nav" id="sbNav" role="navigation"></div>
- <div class="sb-foot"><div class="iatf"><svg class="i"><use href="#i-shield"/></svg><div><b>IATF 16949 : 2016</b>Doc No. SPG/PR/01</div></div></div>
-</aside>
-<div class="scrim" id="scrim"></div>
-
-<div class="shell">
-<header class="top">
- <button class="ibtn" id="sideBtn" aria-label="Toggle menu" title="Toggle menu"><svg class="i"><use href="#i-panel"/></svg></button>
- <div class="crumb" id="crumb"></div>
- <div class="qs"><svg class="i"><use href="#i-search"/></svg><input id="qs" placeholder="Go to page…" autocomplete="off" aria-label="Go to page"><kbd>Ctrl K</kbd><ul id="qsList" hidden role="listbox"></ul></div>
- <span class="pill" id="sync"><i></i><span class="t">Connecting…</span></span>
- <button class="ibtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light / dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
- <button type="button" id="logoutBtn" title="Sign out" aria-label="Sign out" onclick="spgLogout()">Sign out</button><div class="who"><div class="ava">SPG</div><div><b>SPG Auto Components</b><br><small>Production</small></div></div>
-</header>
-<div class="legacy"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
+<header><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><div>Production and raw material lot tracking</div></div><small>IATF 16949 : 2016<br>Doc No. SPG/PR/01</small></header>
+<div class="bar" style="margin:12px 0 0"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
 <div id="msg" role="status">Connecting to shared data…</div>
-<main>
-
-<div class="ph"><div><h1 id="pgTitle">Dashboard</h1><p id="pgSub"></p></div><div class="date" id="pgDate"><svg class="i"><use href="#i-calendar"/></svg><span></span></div></div>
-
-<section id="dash" hidden>
- <div class="kpis" id="kpis"></div>
- <div class="dgrid">
-  <div class="card"><div class="ch"><h3>Daily production <span class="sub">Kg · Forging + Heading and Coiling</span></h3><div class="seg" id="rng"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button></div></div>
-   <div class="cb"><div class="lgd" style="margin-bottom:10px"><span><i style="background:#2563EB"></i>Screw &amp; bolt</span><span><i style="background:#38BDF8"></i>Spring washer coiling</span></div><div class="fig" id="figBar"></div></div></div>
-  <div class="card"><div class="ch"><h3>Operation mix <span class="sub">this month, Kg</span></h3></div><div class="cb"><div id="figDonut"></div></div></div>
- </div>
- <div class="dgrid3">
-  <div class="card" style="grid-column:span 2"><div class="ch"><h3>RM lot consumption <span class="sub">lots with stock</span></h3><button class="link" data-go="rm">View RM lots</button></div><div class="cb"><div class="rings" id="rings"></div></div></div>
-  <div class="card"><div class="ch"><h3>Plating this month <span class="sub">Kg by type</span></h3><button class="link" data-go="pmonth">Report</button></div><div class="cb" id="plBars"></div></div>
- </div>
- <div class="card tcard"><div class="ch"><h3>Recent production</h3><button class="link" data-go="prod">View all entries</button></div><div class="scroll"><table id="recent"></table></div></div>
-</section>
-
 <div id="bolt">
 <nav>
 <button data-t="prod" class="on">Production entry</button><button data-t="rm">RM incoming</button><button data-t="track">Lot tracking</button><button data-t="month">Monthly report</button>
@@ -399,114 +36,103 @@ dialog[open]{animation:tin .2s ease}
 
 <section id="prod">
 <form id="pf">
-<div class="grp"><svg class="i"><use href="#i-package"/></svg>Lot and part</div>
-<label><span class="lt">Date</span><input type="date" id="pDate" required></label>
-<label><span class="lt">Lot No.</span><select id="pLot" required></select></label>
-<label><span class="lt">Size (e.g. M12x30)</span><input id="pSize" required list="sizes" autocomplete="off"></label>
-<label><span class="lt">Part Number</span><select id="pPart"></select></label>
-<label class="wide"><span class="lt">Description</span><input id="pDesc" readonly></label>
-<div class="grp"><svg class="i"><use href="#i-factory"/></svg>Operation</div>
-<label><span class="lt">Operation</span><select id="pOp"><option>Forging</option><option>Heading</option><option>Threading</option><option>Trimming</option><option>Heat Treatment</option><option>Plating</option></select></label>
-<label><span class="lt">Machine name</span><input id="pMc"></label>
-<div class="grp"><svg class="i"><use href="#i-gauge"/></svg>Quantity</div>
-<label><span class="lt">Production (Kg)</span><input id="pKg" type="number" step="0.001" min="0" inputmode="decimal" required></label>
-<label><span class="lt">Scrap (Kg) as on scale</span><input id="pScrap" type="number" step="0.001" min="0" max="100" inputmode="decimal"><small>624 g = 0.624</small></label>
-<label><span class="lt">1 Kg in pieces</span><input id="pPcs" type="number" step="1" min="0" inputmode="numeric"></label>
+<label>Date<input type="date" id="pDate" required></label>
+<label>Lot No.<select id="pLot" required></select></label>
+<label>Size (e.g. M12x30)<input id="pSize" required list="sizes" autocomplete="off"></label>
+<label>Part Number<select id="pPart"></select></label>
+<label class="wide">Description<input id="pDesc" readonly></label>
+<label>Operation<select id="pOp"><option>Forging</option><option>Heading</option><option>Threading</option><option>Trimming</option><option>Heat Treatment</option><option>Plating</option></select></label>
+<label>Machine name<input id="pMc"></label>
+<label>Production (Kg)<input id="pKg" type="number" step="0.001" min="0" inputmode="decimal" required></label>
+<label>Scrap (Kg) as on scale<input id="pScrap" type="number" step="0.001" min="0" max="100" inputmode="decimal"><small>624 g = 0.624</small></label>
+<label>1 Kg in pieces<input id="pPcs" type="number" step="1" min="0" inputmode="numeric"></label>
 <div class="wide bar"><button class="main" id="pSave">Save production</button><button type="button" id="pCancel" hidden>Cancel edit</button></div>
 </form>
 <datalist id="sizes"></datalist>
-<div class="card tcard"><div class="ch"><h3>Latest entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="pt" aria-label="Search table"></label></div><div class="scroll"><table id="pt"></table></div></div>
+<h2>Latest entries</h2><div class="scroll"><table id="pt"></table></div>
 </section>
 
 <section id="rm" hidden>
 <form id="rf">
-<label><span class="lt">Date received</span><input type="date" id="rDate" required></label>
-<label><span class="lt">RM Supplier Name</span><input id="rSup" required></label>
-<label><span class="lt">Lot No.</span><input id="rLot" required placeholder="26P01"></label>
-<label><span class="lt">RM size / grade (rod)</span><input id="rSize" required></label>
-<label><span class="lt">RM Received (Kg)</span><input id="rKg" type="number" step="0.001" min="0.001" inputmode="decimal" required></label>
+<label>Date received<input type="date" id="rDate" required></label>
+<label>RM Supplier Name<input id="rSup" required></label>
+<label>Lot No.<input id="rLot" required placeholder="26P01"></label>
+<label>RM size / grade (rod)<input id="rSize" required></label>
+<label>RM Received (Kg)<input id="rKg" type="number" step="0.001" min="0.001" inputmode="decimal" required></label>
 <div class="wide bar"><button class="main" id="rSave">Save RM lot</button><button type="button" id="rCancel" hidden>Cancel edit</button></div>
 </form>
-<div class="card tcard"><div class="ch"><h3>RM lots and balance</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="rt" aria-label="Search table"></label></div><div class="scroll"><table id="rt"></table></div></div>
+<h2>RM lots and balance</h2><div class="scroll"><table id="rt"></table></div>
 </section>
 
 <section id="track" hidden>
-<div class="bar"><label><span class="lt">Select Lot No. / RM size</span><select id="tLot"></select></label></div>
+<div class="bar"><label>Select Lot No. / RM size<select id="tLot"></select></label></div>
 <div id="tInfo" class="mut"></div><div class="stats" id="tStats"></div>
-<div class="card tcard"><div class="ch"><h3>All RM sizes in this lot number</h3></div><div class="scroll"><table id="tSizes"></table></div></div>
-<div class="card tcard"><div class="ch"><h3>Production entries for this RM size</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="tt" aria-label="Search table"></label></div><div class="scroll"><table id="tt"></table></div></div>
+<h2>All RM sizes in this lot number</h2><div class="scroll"><table id="tSizes"></table></div>
+<h2>Production entries for this RM size</h2><div class="scroll"><table id="tt"></table></div>
 </section>
 
 <section id="month" hidden>
-<div class="bar"><label><span class="lt">Month</span><input type="month" id="mMonth"></label><button id="dMonth">Download month (CSV)</button><button id="dRm">Download RM lots (CSV)</button><button id="dAll">Download all entries (CSV)</button></div>
-<div class="card tcard"><div class="ch"><h3>Quantity in Kg by date <span class="sub">CSV files open in Excel.</span></h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mt" aria-label="Search table"></label></div><div class="scroll"><table id="mt"></table></div></div>
+<div class="bar"><label>Month<input type="month" id="mMonth"></label><button id="dMonth">Download month (CSV)</button><button id="dRm">Download RM lots (CSV)</button><button id="dAll">Download all entries (CSV)</button></div>
+<small>Quantity in Kg by date. CSV files open in Excel.</small><div class="scroll"><table id="mt"></table></div>
 </section>
 </div>
 <div id="sw" hidden>
 <nav><button data-s="wrm" class="on">RM incoming</button><button data-s="wcoil">Coiling</button><button data-s="wht">Heat treatment</button><button data-s="wst">Surface treatment</button><button data-s="wtrack">Lot tracking</button></nav>
 <section id="wrm">
 <form id="wf-rm">
-<label><span class="lt">Date received</span><input type="date" name="date" required></label><label><span class="lt">RM Supplier Name</span><input name="supplier" required placeholder="Bansal Wire"></label>
-<label><span class="lt">RM Lot No.</span><input name="lot" required></label><label><span class="lt">RM size</span><input name="size" required placeholder="5.1x3.6"></label>
-<label><span class="lt">RM Received (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label>
+<label>Date received<input type="date" name="date" required></label><label>RM Supplier Name<input name="supplier" required placeholder="Bansal Wire"></label>
+<label>RM Lot No.<input name="lot" required></label><label>RM size<input name="size" required placeholder="5.1x3.6"></label>
+<label>RM Received (Kg)<input name="kg" type="number" step="0.001" min="0.001" required></label>
 <div class="wide bar"><button class="main">Save RM lot</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
-<div class="card tcard"><div class="ch"><h3>Spring washer RM lots</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-rm" aria-label="Search table"></label></div><div class="scroll"><table id="wt-rm"></table></div></div></section>
+<h2>Spring washer RM lots</h2><div class="scroll"><table id="wt-rm"></table></div></section>
 <section id="wcoil" hidden><form id="wf-coil">
-<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
-<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
-<label><span class="lt">Coiling production (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Scrap (Kg) as on scale</span><input name="scrap" type="number" step="0.001" min="0" max="100"><small>624 g = 0.624</small></label><label><span class="lt">Machine name</span><input name="machine"></label>
-<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<label>Date<input type="date" name="date" required></label><label>RM Lot No.<select name="lotid" required></select></label>
+<label>Spring washer size<select name="wsize" required></select></label><label>Wire Size (mm)<select name="wire"></select><small data-note></small></label>
+<label>Coiling production (Kg)<input name="kg" type="number" step="0.001" min="0.001" required></label><label>Scrap (Kg) as on scale<input name="scrap" type="number" step="0.001" min="0" max="100"><small>624 g = 0.624</small></label><label>Machine name<input name="machine"></label>
+<label class="wide">Remarks<input name="remark"></label>
 <div class="wide bar"><button class="main">Save coiling</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
-<div class="card tcard"><div class="ch"><h3>Latest coiling entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-coil" aria-label="Search table"></label></div><div class="scroll"><table id="wt-coil"></table></div></div></section>
+<h2>Latest coiling entries</h2><div class="scroll"><table id="wt-coil"></table></div></section>
 <section id="wht" hidden><form id="wf-ht">
-<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
-<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
-<label><span class="lt">Sent to heat treatment (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Heat treatment vendor / furnace</span><input name="party"></label><label><span class="lt">Challan / batch no.</span><input name="ref"></label>
-<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<label>Date<input type="date" name="date" required></label><label>RM Lot No.<select name="lotid" required></select></label>
+<label>Spring washer size<select name="wsize" required></select></label><label>Wire Size (mm)<select name="wire"></select><small data-note></small></label>
+<label>Sent to heat treatment (Kg)<input name="kg" type="number" step="0.001" min="0.001" required></label><label>Heat treatment vendor / furnace<input name="party"></label><label>Challan / batch no.<input name="ref"></label>
+<label class="wide">Remarks<input name="remark"></label>
 <div class="wide bar"><button class="main">Save heat treatment</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
-<div class="card tcard"><div class="ch"><h3>Latest heat treatment entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-ht" aria-label="Search table"></label></div><div class="scroll"><table id="wt-ht"></table></div></div></section>
+<h2>Latest heat treatment entries</h2><div class="scroll"><table id="wt-ht"></table></div></section>
 <section id="wst" hidden><form id="wf-st">
-<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
-<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
-<label><span class="lt">Sent for surface treatment (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Type of surface treatment</span><input name="process" placeholder="e.g. Zinc plating"></label><label><span class="lt">Vendor</span><input name="party"></label><label><span class="lt">Challan / batch no.</span><input name="ref"></label>
-<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<label>Date<input type="date" name="date" required></label><label>RM Lot No.<select name="lotid" required></select></label>
+<label>Spring washer size<select name="wsize" required></select></label><label>Wire Size (mm)<select name="wire"></select><small data-note></small></label>
+<label>Sent for surface treatment (Kg)<input name="kg" type="number" step="0.001" min="0.001" required></label><label>Type of surface treatment<input name="process" placeholder="e.g. Zinc plating"></label><label>Vendor<input name="party"></label><label>Challan / batch no.<input name="ref"></label>
+<label class="wide">Remarks<input name="remark"></label>
 <div class="wide bar"><button class="main">Save surface treatment</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
-<div class="card tcard"><div class="ch"><h3>Latest surface treatment entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-st" aria-label="Search table"></label></div><div class="scroll"><table id="wt-st"></table></div></div></section>
-<section id="wtrack" hidden><div class="bar"><label><span class="lt">Select Lot No. / RM size</span><select id="wLot"></select></label><button id="wd">Download all spring washer data (CSV)</button></div>
+<h2>Latest surface treatment entries</h2><div class="scroll"><table id="wt-st"></table></div></section>
+<section id="wtrack" hidden><div class="bar"><label>Select Lot No. / RM size<select id="wLot"></select></label><button id="wd">Download all spring washer data (CSV)</button></div>
 <div id="wInfo" class="mut"></div><div class="stats" id="wStats"></div>
-<div class="card tcard"><div class="ch"><h3>All RM sizes in this lot number</h3></div><div class="scroll"><table id="wRms"></table></div></div>
-<div class="card tcard"><div class="ch"><h3>Washer size wise</h3></div><div class="scroll"><table id="wSizes"></table></div></div>
-<div class="card tcard"><div class="ch"><h3>Lot history</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wHist" aria-label="Search table"></label></div><div class="scroll"><table id="wHist"></table></div></div></section>
+<h2>All RM sizes in this lot number</h2><div class="scroll"><table id="wRms"></table></div>
+<h2>Washer size wise</h2><div class="scroll"><table id="wSizes"></table></div>
+<h2>Lot history</h2><div class="scroll"><table id="wHist"></table></div></section>
 <datalist id="wsizes"></datalist>
 </div>
 <div id="pl" hidden>
 <nav><button data-p="pcalc" class="on">Cost calculator</button><button data-p="pmonth">Month report</button><button data-p="pday">Daily entry</button><button data-p="prate">Chemical rates</button></nav>
 <section id="pcalc"><form id="cf" onsubmit="return false">
-<label><span class="lt">Plating type</span><select id="cType"></select></label><label><span class="lt">Product</span><select id="cProd"><option>Plain washer</option><option>Spring washer</option><option>Screw &amp; Bolt</option></select></label>
-<label><span class="lt">Quantity to plate (Kg)</span><input id="cKg" type="number" min="0" step="0.001" value="500"></label><label><span class="lt">Based on actual use in month</span><input type="month" id="cMonth"></label></form>
-<div class="stats" id="cStats"></div><small id="cNote"></small><div class="card tcard"><div class="ch"><h3>Chemicals needed</h3></div><div class="scroll"><table id="cTab"></table></div></div></section>
-<section id="pmonth" hidden><div class="bar"><label><span class="lt">Month</span><input type="month" id="rMonth"></label><button id="plCsv">Download month (CSV)</button></div>
-<div class="stats" id="mStats"></div><div class="card tcard"><div class="ch"><h3>Production and cost by plating type</h3></div><div class="scroll"><table id="mType"></table></div></div>
-<div class="card tcard"><div class="ch"><h3>Chemical used</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mChem" aria-label="Search table"></label></div><div class="scroll"><table id="mChem"></table></div></div><div class="card tcard"><div class="ch"><h3>Day wise</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mDay" aria-label="Search table"></label></div><div class="scroll"><table id="mDay"></table></div></div></section>
+<label>Plating type<select id="cType"></select></label><label>Product<select id="cProd"><option>Plain washer</option><option>Spring washer</option><option>Screw &amp; Bolt</option></select></label>
+<label>Quantity to plate (Kg)<input id="cKg" type="number" min="0" step="0.001" value="500"></label><label>Based on actual use in month<input type="month" id="cMonth"></label></form>
+<div class="stats" id="cStats"></div><small id="cNote"></small><h2>Chemicals needed</h2><div class="scroll"><table id="cTab"></table></div></section>
+<section id="pmonth" hidden><div class="bar"><label>Month<input type="month" id="rMonth"></label><button id="plCsv">Download month (CSV)</button></div>
+<div class="stats" id="mStats"></div><h2>Production and cost by plating type</h2><div class="scroll"><table id="mType"></table></div>
+<h2>Chemical used</h2><div class="scroll"><table id="mChem"></table></div><h2>Day wise</h2><div class="scroll"><table id="mDay"></table></div></section>
 <section id="pday" hidden><form id="df">
-<div class="grp"><svg class="i"><use href="#i-calendar"/></svg>Day</div>
-<label><span class="lt">Date</span><input type="date" id="dDate" required></label><label><span class="lt">No. of workers</span><input type="number" id="dMen" min="0"></label><label><span class="lt">Manpower cost for the day (Rs)</span><input type="number" id="dMan" min="0" step="0.01"></label>
-<label><span class="lt">Meter start (kWh)</span><input type="number" id="dS" min="0" step="0.1"></label><label><span class="lt">Meter end (kWh)</span><input type="number" id="dE" min="0" step="0.1"></label><label class="wide"><span class="lt">Remarks</span><input id="dRem"></label>
-<div class="grp"><svg class="i"><use href="#i-factory"/></svg>Production</div>
-<div class="wide"><div class="scroll"><table id="dRuns"></table></div><div style="margin-top:10px"><button type="button" id="dAdd">Add production line</button></div></div>
-<div class="grp"><svg class="i"><use href="#i-flask"/></svg>Chemical used today (ML or grams)</div><div class="wide" id="dChem" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
+<label>Date<input type="date" id="dDate" required></label><label>No. of workers<input type="number" id="dMen" min="0"></label><label>Manpower cost for the day (Rs)<input type="number" id="dMan" min="0" step="0.01"></label>
+<label>Meter start (kWh)<input type="number" id="dS" min="0" step="0.1"></label><label>Meter end (kWh)<input type="number" id="dE" min="0" step="0.1"></label><label class="wide">Remarks<input id="dRem"></label>
+<div class="wide"><b>Production</b><div class="scroll"><table id="dRuns"></table></div><button type="button" id="dAdd">Add production line</button></div>
+<div class="wide"><b>Chemical used today (ML or grams)</b></div><div class="wide" id="dChem" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px"></div>
 <div class="wide bar"><button class="main">Save day</button><button type="button" id="dDel">Delete this day</button></div></form></section>
 <section id="prate" hidden><form id="rtf"><div class="wide scroll"><table id="rtT"></table></div>
-<div class="grp"><svg class="i"><use href="#i-flask"/></svg>Add a chemical</div>
-<label><span class="lt">New chemical name</span><input id="nName"></label><label><span class="lt">Rate per Kg / Litre (Rs)</span><input id="nRate" type="number" min="0" step="0.01"></label><label><span class="lt">Used for</span><select id="nGroup"></select></label>
-<div class="grp"><svg class="i"><use href="#i-activity"/></svg>Electricity</div>
-<label><span class="lt">Electricity rate per unit (Rs)</span><input id="gUnit" type="number" step="0.01" min="0"></label><label><span class="lt">Meter multiplying factor</span><input id="gMult" type="number" min="1" step="1"></label>
+<label>New chemical name<input id="nName"></label><label>Rate per Kg / Litre (Rs)<input id="nRate" type="number" min="0" step="0.01"></label><label>Used for<select id="nGroup"></select></label>
+<label>Electricity rate per unit (Rs)<input id="gUnit" type="number" step="0.01" min="0"></label><label>Meter multiplying factor<input id="gMult" type="number" min="1" step="1"></label>
 <div class="wide bar"><button class="main">Save rates</button></div></form></section>
 </div>
-</main>
-</div>
-<dialog id="cfm"><div class="md"><div class="mi"><svg class="i"><use href="#i-trash"/></svg></div><h3 id="cfmT">Delete this record?</h3><p id="cfmP">This cannot be undone.</p></div><div class="mf"><button type="button" id="cfmNo">Cancel</button><button type="button" class="danger" id="cfmYes">Delete</button></div></dialog>
-<div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
 const PARTS=[["4.2X19", "11492898025", "CSK HD TAPPING SCR 4.2 X 19 (SS 304)"], ["4X4.8", "11480504056", "HAMMER DRIVE SCR 4X4.8 IS7519-SS8451S2-Y"], ["4X6.4", "11480504064", "HAMMER DRIVE SCR 4X6.4 IS7519 SS8451-8C"], ["B3.5X13", "918010501001", "B3.5X13-CL5.8-ZN 12 C4"], ["M10X20", "11381610201", "SL CSK SCR M10X20 IS1365-4.8 SS8451S2-Y"], ["M10X25", "11381110259", "SL CSK SCR M10X25 IS1365 4.8 SS8451S2-Y"], ["M10X25", "11461596039", "BUTTON HDSCR M10X25 ISO7380 8.8 SS8451S2-B"], ["M10X30", "11073810304", "BOLT M10X1.25X30 TS17130 10.9SS8451S2-YH"], ["M10X40", "11077596455", "FL BOLT M10X40 TS17130-8.8SS8457S1-BL-B"], ["M10X45", "11347796168", "FL SCR M10X45 TS17130-10.9 SS8457S1-BL-C"], ["M10X90", "11073796093", "H/FL BOLT M10X90TS 17130 10.9 SS8451S2- YH"], ["M12X30", "11347796061", "FL SCR M12X30 TS17130-10.9 SS8457S1-BL-C"], ["M12X35", "11347696121", "FL SCR M12X1.5X35TS17130 8.8SS8457S1-S-C"], ["M12X35", "11347796079", "FL SCR M12X35 TS17130-10.9 SS8457S1-BL-C"], ["M12X40", "11343596229", "HEX FL SCR M12X40 TS17130-8.8 SS8451S2-B"], ["M12X45", "11324512456", "HEX SCREW M12X45 TS17100-8.8-SS8451S2-Y"], ["M12X45", "11347596363", "HEX FL SCR M12X45 TS17130 8.8 SS8457S1-S-C"], ["M12X45", "11347796001", "FL SCR M12X45 TS17130 10.9 SS8457S1-BL-B"], ["M12X80", "11073712809", "H/FL BOLT M12X80TS17130 10.9 SS8451S2-YH"], ["M12X80", "11077512642", "FL BOLT M12X80 TS17130-8.8SS8457S1-S-B"], ["M12X90", "11073512656", "HEX FL BOLT M12X90 TS17130-8.8SS8451S2-Y"], ["M2.5X12", "11406725121", "CR PAN HD SCR M2.5X12 IS7483 HSS8451S2-Y"], ["M2X14", "11405698279", "CR PAN HD SCREW M2X14 IS7483 SS8451-8C"], ["M3X12", "11384303121", "RSD CSK SCREW M3X12 IS8911 4.8 SS8451-8C"], ["M3X12", "11406703128", "CR PAN HD SCR M3X12 IS7483 SS8451S2-Y"], ["M3X20", "11406703209", "CR PAN HD SCREW M3X20 IS7483 SS8451S2-Y"], ["M3X30", "11385903300", "CR CSK SCREW M3X30 IS7485 SS8451S2-Y"], ["M3X30", "11405603308", "CR PAN HD SCREW M3X30 IS7483 SS8451S2-Y"], ["M3X35", "11406703357", "CR PAN HD SCREW M3X35 IS7483 SS8451S2-Y"], ["M4X12", "11406704124", "CR PAN HD SCREW M4X12 IS7483 SS8451S2-Y"], ["M4X12", "11407396245", "CR PAN HD SCR M4X12 IS7483 SS8457S1-BL-B"], ["M4X16", "11406796096", "CR PAN HD SCR M4X16 IS7483 SS8451S2-B"], ["M4X17", "11407396253", "CR PAN HD SCR M4X17 IS7483 SS8457S1-BL-B"], ["M4X20", "11407804203", "CR PAN HD SCREW M4X20 TS17070-SS8451S2-Y"], ["M5X10", "11415496097", "CAP SCR M5X10 IS2269 12.9 SS8457S1-BL-B"], ["M5X12", "11387196074", "CR CSK SCR M5X12 IS7485 SS8457S1-BL-B"], ["M5X12", "11407396270", "CR PAN HD SCR M5X12 IS7483 SS8457S1-BL-B"], ["M5X16", "11385805162", "RD CSKSCR M5X16-4.8-H-JISB1111SS8451S2-Y"], ["M5X20", "11385605201", "CR CSK SCREW M5X20 IS7485  SS8451-8C"], ["M5X20", "11386005208", "CR CSK SCREW M5X20 IS7485 SS8451S2-Y"], ["M5X20", "11406705201", "CR PAN HD SCREW M5X20 IS7483-SS8451S2-Y"], ["M5X25", "11406805257", "CR PAN HD SCREW M5X25 IS7483 SS8451S2-B"], ["M5X30", "11406705309", "CR PAN HD SCREW M5X30 IS7483 SS8451S2-Y"], ["M5X35", "11406705350", "CR PAN HD SCREW M5X35 IS7483 SS8451S2-Y"], ["M6X10", "11406706101", "CR PAN HD SCREW M6X10 IS7483 SS8451S2-Y"], ["M6X12", "11405698341", "CR PAN HD SCR M6X12 IS7483 A2-50ST.STEEL"], ["M6X14", "11381206141", "SL CSK SCREW M6X14-IS1365-4.8-SS8451S2-Y"], ["M6X14", "11406706143", "CR PAN HD SCREW M6X14 IS7483 SS8451S2-Y"], ["M6X16", "11385806169", "RD CSKSCR M6X16-4.8-H-JISB1111SS8451S2-Y"], ["M6X20", "11381206205", "SL CSK SCREW M6X20-IS1365-4.8-SS8451S2-Y"], ["M6X20", "11385896028", "RD CSKSCR M6X20-4.8-H-JISB1111SS8451S2-S"], ["M6X20", "11387196040", "CR CSK SCREW M6X20 IS7485 SS8457S1-BL-B"], ["M6X20", "11388596041", "CSK SCR M6X20 IS6761 12.9SS8457S1-BL-B"], ["M6X20", "11407396296", "CR PAN HD SCR M6X20 IS7483 SS8457S1-BL-B"], ["M6X25", "11343706253", "HEX FL SCR M6X25 TS17130 10.9SS8451S2-YH"], ["M6X25", "11405606251", "CR PAN HD SCREW M6X25 IS7483 SS8451-8C"], ["M6X25", "11406706259", "CR PAN HD SCREW M6X25 IS7483 SS8451S2-Y"], ["M6X30", "11388596033", "CSK SCR M6X30 IS6761 12.9 SS8457S1-BL-B"], ["M6X30", "11406706305", "CR PAN HD SCREW M6X30 IS7483 SS8451S2-Y"], ["M6X30", "11407396377", "CR PAN HD SCREW M6X30 IS7483 SS8457S1-BL-B"], ["M6X35", "11407396237", "CR PAN HD SCR M6X35 IS7483 SS8457S1-BL-B"], ["M6X40", "11395006403", "SL CH SCREW M6X40 IS1366 4.8 SS8451S2-Y"], ["M6X45", "11077596307", "H/FL BOLT M6X45 TS17130-8.8SS8457S1-BL-B"], ["M6X45", "11388596025", "CSK SCR M6X45 IS6761 12.9 SS8457S1-BL-B"], ["M6X50", "11385806509", "RD CSKSCR M6X50 4.8-H-JISB1111SS8451S2-Y"], ["M6X8", "11324506081", "HEX SCREW M6X8 IS1364P2-8.8-SS8451S2-Y"], ["M6X8", "11406706089", "CR PAN HD SCR M6X8 IS7483 SS8451S2-Y"], ["M8X12", "11324508122", "HEX SCREW M8X12 TS17100-8.8-SS8451S2-Y"], ["M8X15", "11333508151", "HEX SCREW M8X15 TS17070-8.8-SS8451S2-Y"], ["M8X16", "11384608169", "RSD CSK SCR M8X16 IS8911 4.8 SS8451S2-Y"], ["M8X16", "11405608164", "CR PAN HD SCREW M8X16 IS7483 SS8451-8C"], ["M8X18", "11406708189", "CR PAN HD SCREW M8X18 IS7483 SS8451S2-Y"], ["M8X20", "11323908208", "HEX SCREW M8X20 TS17100-8.8-SS9400"], ["M8X20", "11381208208", "SL CSK SCREW M8X20 IS1365 4.8 SS8451S2-Y"], ["M8X20", "11407308206", "CR PAN HD SCR M8X20 IS7483 SS8457S1-S-B"], ["M8X20", "11460508209", "BUTTON HD SCR M8X20 ISO 7380 12.9 SS9400"], ["M8X25", "11347596207", "HEX FL SCR M8X25 TS17130 8.8SS8457S1-S-C"], ["M8X25", "11388596050", "CSKSOC SCR M8X25 IS6761 12.9SS8457S1-BL-B"], ["M8X25", "11406708251", "CR PAN HD SCREW M8X25 IS7483 SS8451S2-Y"], ["M8X30", "11347796206", "H/FL SCR M8X30 TS17130-10.9SS8457S1-S-C"], ["M8X40", "11077596323", "FL BOLT M8X40 TS17130-8.8SS8457S1-BL-B"], ["M8X40", "11385808404", "RD CSKSCR M8X40-4.8-H-JISB1111SS8451S2-Y"], ["M8X45", "11385808455", "RD CSKSCR M8X45-4.8-H-JISB1111SS8451S2-Y"], ["ST2.9X13", "11497404136", "TAP.SCR C-ST2.9X13-TS17245 SS8451S2-Y"], ["ST2.9X9.5", "11497404098", "CR TAP SCR C-ST2.9X9.5 TS17245 SS8451S2-Y"], ["ST3.5X13", "11492498035", "CR PAN HD TAP SCR C-ST3.5X13 TS17245-A2-50"], ["ST3.5X25", "11492498418", "CR FL PAN HD TAP SCR C-ST3.5X25 TS17249 SS8451S2-Y"], ["ST3.5X9.5", "11498496042", "FLTAPSCR C-ST3.5X9.5 TS17249 SS8457S1-BL-B"], ["ST4.2X13", "11496208139", "TAPPING SCR C-ST4.2X13 IS7170 SS8451S2-Y"], ["ST4.2X13", "11496408138", "TAPPING SCR C-ST4.2X13 IS7173-SS8451S2-Y"], ["ST4.2X13", "11496508132", "TAPPING SCR C-ST4.2X13 IS7173 SS8451S2-B"], ["ST4.2X13", "11498296027", "SCR C-ST4.2X13 TS17247/A2-50/SS8451S2-B"], ["ST4.2X13", "11498496140", "FL TAPSCR C-ST4.2X13TS17249SS8457S1-BL-B"], ["ST4.2X16", "11492498477", "FL PAN HD TAP SCR C-ST4.2X16 TS17249 A2-50"], ["ST4.2X16", "11497508161", "TAP SCREW C-ST4.2X16 TS17245 SS8451S2-B"], ["ST4.2X19", "11492498051", "CR PANHD TAP SCR C-ST4.2X19TS17245-A2-50"], ["ST4.2X19", "571509138001", "CR PANHD TAP SCR C-ST4.2X19 TS17245 - SS316"], ["ST4.2X22", "11497896021", "CR CSK SCR C-ST4.2X22 TS17246 SS8451S2-B"], ["ST4.2X25", "11496208252", "TAPPING SCR C-ST4.2X25 IS7170 SS8451S2-Y"], ["ST4.2X25", "11496408251", "TAPPING SCR C-ST4.2X25 IS7173 SS8451S2-Y"], ["ST4.2X9.5", "11492498256", "CR FL PAN HD TAP SCR C-ST4.2X9.5 TS17249"], ["ST4.8X13", "11498496077", "TAP SCR C-ST4.8X13 TS17249 SS8457S1-BL-B"], ["ST4.8X16", "11492498302", "FL TAP SCR C-ST4.8X16 TS17249SS8451S2-Y"], ["ST4.8X16", "11492498485", "FL PAN HD TAP SCR C-ST4.8X16TS17249A2-50"], ["ST4.8X16", "11498496026", "FL TAPSCR C-ST4.8X16 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498496093", "FL TAPSCR C-ST4.8X19 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498596012", "TAP SCR C-ST4.8X19 TS17245 SS8457S1-BL-"], ["ST4.8X19", "289481108001", "CR PANHD TAP SCR C-ST4.8X19 TS17245-A2-50"], ["ST4.8X22", "11492885225", "CSK TAP SCR C-ST4.8X22 TS17246 SS8451S2-Y"], ["ST4.8X22", "11497396109", "FL TAP SCR C-ST4.8X22 TS17249 SS8451S2-B"], ["ST4.8X22", "11497410225", "P/HD TAP.SCR C-ST4.8X22 TS17245 SS8451S2-Y"], ["ST4.8X22", "11498696017", "CSKTAPSCR C-ST4.8X22 TS17246 SS8457S1-BL-A"], ["ST4.8X22", "11498696050", "CSKTAP SCR C-ST4.8X22 TS17246 SS8457S1-BL-B"], ["ST4.8X25", "11492498183", "SCR C-ST4.8X25 S2-N ISO 10510 SS8451S2-B"], ["ST4.8X27", "11498596021", "TAP.SCR C-ST 4.8X27 TS17245SS8457S1-BL-B"], ["ST4.8X32", "11497396087", "FL TAP SCR C-ST4.8X32 TS17249 SS8451S2-B"], ["ST4.8X50", "11492410502", "CR PAN HD TAPPING SCR C-ST4.8X50 TS17245"], ["ST4.8X9.5", "11497310093", "P/HD TAPSCR C-ST4.8X9.5TS17249SS8451S2-Y"], ["ST4.8X9.5", "11498696041", "CR CSK SCR C-ST4.8X9.5 TS17246 SS8457S1-BL-B"], ["ST5.5X16", "11497312169", "FL TAP SCR C-ST5.5X16 TS17249 SS8451S2-Y"]];
 const $=i=>document.getElementById(i);
@@ -706,207 +332,4 @@ db={doc:p=>{const[c,id]=p.split("/"),send=async(op,data)=>apply(c,await call(c,{
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}};
 async function refresh(){try{for(const c of["lots","sw_lots","plating_cfg","plating_days"])apply(c,await call(c));if(/Connecting|Cannot/.test($("msg").textContent))say("Connected. All PCs see the same data.")}catch(e){say("Cannot reach the website data. Check internet and hosting setup.",true)}}
 refresh();setInterval(refresh,10000);</script>
-<script>
-/* ===== ERP interface layer: navigation, dashboard, tables, toasts, dialogs, login.
-   Reads the data kept by the main script above; it does not change how data is saved. ===== */
-(function(){
-'use strict';
-const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
-const E=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const ic=(n,c="i")=>`<svg class="${c}"><use href="#i-${n}"/></svg>`;
-const kg=(n,d=1)=>Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:d,minimumFractionDigits:0});
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const root=document.documentElement;
-
-/* ---------- pages ---------- */
-const NAV=[
- ["Overview",[["dash","Dashboard","dash"]]],
- ["Screw & Bolt",[["prod","Production entry","factory"],["rm","RM incoming","package"],["track","Lot tracking","route"],["month","Monthly report","calendar"]]],
- ["Spring Washer",[["wrm","RM incoming","package"],["wcoil","Coiling","coil"],["wht","Heat treatment","flame"],["wst","Surface treatment","drops"],["wtrack","Lot tracking","route"]]],
- ["Plating",[["pcalc","Cost calculator","calc"],["pmonth","Month report","trend"],["pday","Daily entry","clip"],["prate","Chemical rates","flask"]]]];
-const SUB={dash:"Production, raw material and plating at a glance.",prod:"Book each operation against its RM lot. Forging and Heading reduce the lot's RM balance.",rm:"Record wire rod as it arrives. One lot number can hold several rod sizes.",track:"Trace a lot from RM received to production and scrap.",month:"Quantity in Kg by date for the selected month.",
- wrm:"Record wire received for spring washers, one RM size per entry.",wcoil:"Coiling uses RM. Production Kg + scrap Kg comes off the lot balance.",wht:"Coiled washers sent to the furnace or heat treatment vendor.",wst:"Heat treated washers sent for plating or other surface finish.",wtrack:"Follow a lot through coiling, heat treatment and surface treatment.",
- pcalc:"Estimate cost for a quantity using actual use in a month.",pmonth:"Production, chemical use and cost per kg for the month.",pday:"One record per day: production lines, chemicals, manpower and energy meter.",prate:"Chemical and electricity rates used for costing."};
-const PAGE={};NAV.forEach(([g,items],gi)=>items.forEach(([k,t,i])=>PAGE[k]={g,t,i,mod:gi===1?"goBolt":gi===2?"goSw":gi===3?"goPl":null,
- sel:gi===1?`#bolt>nav [data-t="${k}"]`:gi===2?`#sw>nav [data-s="${k}"]`:gi===3?`#pl>nav [data-p="${k}"]`:null}));
-q("#sbNav").innerHTML=NAV.map(([g,items])=>`<div class="sb-g">${E(g)}</div>`+items.map(([k,t,i])=>`<button type="button" class="sb-i" data-go="${k}" title="${E(g==="Overview"?t:g+" · "+t)}">${ic(i)}<span>${E(t)}</span></button>`).join("")).join("");
-let cur="dash";
-function go(k){
- if(!PAGE[k])k="dash";cur=k;const p=PAGE[k];
- if(k==="dash"){["bolt","sw","pl"].forEach(id=>q("#"+id).hidden=true);q("#dash").hidden=false;drawDash()}
- else{q("#dash").hidden=true;document.getElementById(p.mod).click();const b=q(p.sel);if(b)b.click()}
- qa(".sb-i").forEach(b=>b.classList.toggle("on",b.dataset.go===k));
- q("#crumb").innerHTML=(p.g==="Overview"?"":`<span class="g">${E(p.g)}</span>${ic("chev")}`)+`<b>${E(p.t)}</b>`;
- q("#pgTitle").textContent=p.t;
- q("#pgSub").textContent=SUB[k]||"";document.title=p.t+" · SPG Lot Tracking";
- store.set("spg-page",k);try{history.replaceState(null,"","#"+k)}catch(e){}
- root.classList.remove("drawer");window.scrollTo({top:0});
-}
-document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-go]");if(b){ev.preventDefault();go(b.dataset.go)}});
-const d=new Date();q("#pgDate span").textContent=d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
-
-/* ---------- sidebar, theme, quick search ---------- */
-q("#sideBtn").onclick=()=>{if(innerWidth<1024)root.classList.toggle("drawer");else{const c=root.classList.toggle("collapsed");store.set("spg-side",c?"1":"0");setTimeout(drawDash,220)}};
-q("#scrim").onclick=()=>root.classList.remove("drawer");
-const dark=()=>root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
-const themeIcon=()=>q("#themeBtn").innerHTML=ic(dark()?"sun":"moon");themeIcon();
-q("#themeBtn").onclick=()=>{root.dataset.theme=dark()?"light":"dark";store.set("spg-theme",root.dataset.theme);themeIcon();drawDash()};
-const flat=Object.entries(PAGE),qs=q("#qs"),ql=q("#qsList");let qi=0;
-function qsShow(){const v=qs.value.trim().toLowerCase(),m=flat.filter(([k,p])=>(p.g+" "+p.t).toLowerCase().includes(v)).slice(0,10);qi=Math.min(qi,m.length-1);
- ql.innerHTML=m.map(([k,p],i)=>`<li data-go="${k}" class="${i===qi?"on":""}" role="option">${ic(p.i)}${E(p.t)}<small>${E(p.g)}</small></li>`).join("")||'<li style="pointer-events:none;color:var(--mut)">No page found</li>';ql.hidden=false}
-qs.addEventListener("focus",()=>{qi=0;qsShow()});qs.addEventListener("input",()=>{qi=0;qsShow()});
-qs.addEventListener("blur",()=>setTimeout(()=>ql.hidden=true,150));
-qs.addEventListener("keydown",ev=>{const n=ql.querySelectorAll("li[data-go]").length;if(ev.key==="ArrowDown"){qi=(qi+1)%Math.max(n,1);qsShow();ev.preventDefault()}else if(ev.key==="ArrowUp"){qi=(qi-1+n)%Math.max(n,1);qsShow();ev.preventDefault()}
- else if(ev.key==="Enter"){const li=ql.querySelectorAll("li[data-go]")[qi];if(li){go(li.dataset.go);qs.value="";qs.blur()}}else if(ev.key==="Escape")qs.blur()});
-document.addEventListener("keydown",ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="k"){ev.preventDefault();qs.focus()}});
-
-/* ---------- toasts (from the existing status messages) ---------- */
-const TI={ok:"check",err:"alert",warn:"warn",info:"info"};
-function toast(type,title,text){const t=document.createElement("div");t.className="toast "+type;t.setAttribute("role",type==="err"?"alert":"status");
- t.innerHTML=`<div class="ti">${ic(TI[type])}</div><div><b></b><span></span></div><button type="button" class="x" aria-label="Close">${ic("x")}</button>`;
- t.querySelector("b").textContent=title;t.querySelector("span").textContent=text&&text.replace(/\.$/,"")!==title?text:"";
- const close=()=>{t.classList.add("out");setTimeout(()=>t.remove(),200)};t.querySelector(".x").onclick=close;
- const box=q("#toasts");box.appendChild(t);while(box.children.length>4)box.firstChild.remove();setTimeout(close,type==="err"||type==="warn"?7000:3800)}
-const sync=q("#sync");let online=null,lastMsg="",lastAt=0;
-function setSync(ok){const was=online;online=ok;sync.className="pill "+(ok?"live":"off");
- sync.querySelector(".t").textContent=ok?"Live · "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}):"Offline";
- sync.title=ok?"Connected. All PCs see the same data.":"Cannot reach the website data.";
- if(was===true&&!ok)toast("err","Connection lost","Cannot reach the website data. Check internet and hosting setup.");
- if(was===false&&ok)toast("ok","Back online","Connected. All PCs see the same data.")}
-let pend=0;new MutationObserver(()=>{clearTimeout(pend);pend=setTimeout(()=>{const m=q("#msg"),txt=m.textContent.trim(),cls=m.className;if(!txt)return;
- if(/^Connecting/.test(txt))return;
- if(/Connected\./.test(txt)){setSync(true);return}
- if(/Cannot reach the website data/.test(txt)){setSync(false);return}
- const now=Date.now();if(txt===lastMsg&&now-lastAt<1500)return;lastMsg=txt;lastAt=now;
- if(cls==="neg"){if(/Press Save again/.test(txt))toast("warn","Check the quantity",txt);else toast("err","Not saved",txt)}
- else toast("ok",/Deleted/.test(txt)?"Deleted":"Saved",txt)},0)}).observe(q("#msg"),{childList:true,characterData:true,subtree:true,attributes:true});
-
-/* ---------- delete confirmation dialog (wraps the existing two-tap delete) ---------- */
-const dlg=q("#cfm");let pass=false,target=null;
-function describe(b){const tr=b.closest("tr"),cells=tr?[...tr.cells].slice(0,5).map(c=>c.textContent.trim()).filter(Boolean):[];
- if(b.id==="dDel")return["Delete this plating day?","All production, chemical and meter entries for "+q("#dDate").value.split("-").reverse().join("-")+" will be removed."];
- const a=b.dataset.a,k=b.dataset.k;
- if(a==="dl"||k==="rm")return["Delete this RM lot?",(cells.slice(0,4).join(" · "))+". A lot can only be deleted when it has no entries."];
- const pick=a==="dp"?[0,1,2,5,7].map(i=>tr&&tr.cells[i]?tr.cells[i].textContent.trim():"").filter(Boolean):cells.slice(0,4);return["Delete this entry?",pick.join(" · ")+(a==="dp"?". Its quantity goes back to the lot balance.":".")]}
-document.addEventListener("click",ev=>{if(pass)return;const b=ev.target.closest&&ev.target.closest('button[data-a="dp"],button[data-a="dl"],button[data-w="d"],#dDel');if(!b)return;
- ev.preventDefault();ev.stopImmediatePropagation();target=b;const[t,p]=describe(b);q("#cfmT").textContent=t;q("#cfmP").textContent=p+" This cannot be undone.";dlg.showModal();q("#cfmNo").focus()},true);
-q("#cfmNo").onclick=()=>dlg.close();
-q("#cfmYes").onclick=()=>{dlg.close();const b=target;if(!b)return;pass=true;
- try{const sel=b.id==="dDel"?"#dDel":b.dataset.a?`button[data-a="${b.dataset.a}"][data-id="${CSS.escape(b.dataset.id)}"][data-lot="${CSS.escape(b.dataset.lot)}"]`:`button[data-w="d"][data-k="${CSS.escape(b.dataset.k)}"][data-id="${CSS.escape(b.dataset.id)}"][data-lot="${CSS.escape(b.dataset.lot)}"]`;
-  b.click();const again=q(sel);if(again&&/Tap again/.test(again.textContent))again.click()}finally{pass=false}};
-
-/* ---------- tables: search, row count, status badges ---------- */
-const OPB={"Forging":"b-blue","Heading":"b-ind","Threading":"b-sky","Trimming":"b-slate","Heat Treatment":"b-org","Heat treatment":"b-org","Plating":"b-cyan","Coiling":"b-blue","Surface treatment":"b-cyan"};
-const badge=(td,cls)=>{const t=td.textContent;td.textContent="";const s=document.createElement("span");s.className="b "+cls;s.textContent=t;td.appendChild(s)};
-function decorate(tb){const rows=[...tb.rows];if(!rows.length)return;const head=[...rows[0].cells].map(c=>c.textContent.trim());
- const opC=head.map((h,i)=>/^(Operation|Stage)$/.test(h)?i:-1).filter(i=>i>=0),balC=head.map((h,i)=>/Balance/.test(h)?i:-1).filter(i=>i>=0),waitC=head.map((h,i)=>/^Waiting/.test(h)?i:-1).filter(i=>i>=0);
- let n=0;for(const r of rows.slice(1)){if(r.cells.length===1&&r.cells[0].colSpan>1)continue;n++;
-  for(const i of opC){const c=r.cells[i];if(c&&OPB[c.textContent.trim()])badge(c,OPB[c.textContent.trim()])}
-  for(const i of balC){const c=r.cells[i];if(c&&c.textContent.trim()!==""&&c.textContent.trim()!=="-"){const v=parseFloat(c.textContent);badge(c,v<-0.0005?"b-err":v<=0.0005?"b-slate":"b-ok")}}
-  for(const i of waitC){const c=r.cells[i];if(c){const v=parseFloat(c.textContent);badge(c,v<-0.0005?"b-err":v>0.0005?"b-warn":"b-slate")}}}
- const card=tb.closest(".tcard"),h3=card&&card.querySelector(".ch h3");
- if(h3){let c=h3.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";h3.appendChild(c)}c.textContent=n}
- filter(tb)}
-function filter(tb){const inp=q(`.tsearch input[data-for="${CSS.escape(tb.id)}"]`);if(!inp)return;const v=inp.value.trim().toLowerCase(),rows=[...tb.rows].slice(1);
- const old=tb.querySelector("tr.nores");if(old)old.remove();let shown=0,real=0;
- for(const r of rows){if(r.cells.length===1&&r.cells[0].colSpan>1){r.hidden=false;continue}real++;const ok=!v||r.textContent.toLowerCase().includes(v);r.hidden=!ok;if(ok)shown++}
- if(v&&real&&!shown){const tr=document.createElement("tr");tr.className="nores";const td=document.createElement("td");td.colSpan=tb.rows[0].cells.length;td.textContent="No rows match “"+inp.value.trim()+"”.";tr.appendChild(td);(tb.tBodies[0]||tb).appendChild(tr)}}
-qa(".tsearch input").forEach(i=>i.addEventListener("input",()=>filter(document.getElementById(i.dataset.for))));
-qa("main table").forEach(tb=>{if(["dRuns","rtT","recent"].includes(tb.id))return;decorate(tb);new MutationObserver(()=>decorate(tb)).observe(tb,{childList:true})});
-
-/* ---------- dashboard ---------- */
-const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
-const ym=s=>s.slice(0,7),addM=(m,k)=>{const[y,mo]=m.split("-").map(Number),t=new Date(y,mo-1+k,1);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")};
-const iso=t=>{const x=new Date(t);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
-const mName=m=>{const[y,mo]=m.split("-").map(Number);return new Date(y,mo-1,1).toLocaleDateString("en-IN",{month:"short"})};
-let range=30;
-function data(){
- const T=today(),M=ym(T),PM=addM(M,-1),A=all(),P=A.filter(e=>uses(e.op)),sum=(a,k="kg")=>a.reduce((t,e)=>t+(+e[k]||0),0);
- const L=Object.values(lots).map(l=>({l,t:totals(l)})),WL=Object.values(wl),WA=WL.flatMap(l=>wE(l)),coil=WA.filter(e=>e.stage==="coil");
- let pm={total:0,kg:{},chem:0,man:0,elec:0};try{pm=month(M)}catch(e){}
- return{T,M,PM,A,P,L,WL,WA,coil,pm,sum}}
-function kpi(icon,cls,label,val,unit,foot){return`<div class="card kpi"><div class="kh"><span>${E(label)}</span><span class="kic ${cls}">${ic(icon)}</span></div><div class="kv">${val}<small>${E(unit)}</small></div><div class="kf">${foot}</div></div>`}
-function trend(a,b,lbl){if(!b)return`<span class="tr fl">—</span> no data for ${E(lbl)}`;const p=(a-b)/b*100,up=p>=0;return`<span class="tr ${Math.abs(p)<0.5?"fl":up?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(p).toFixed(1)}%</span> vs ${E(lbl)}`}
-function drawDash(){if(cur!=="dash"||q("#dash").hidden)return;let D;try{D=data()}catch(e){return}
- const{T,M,PM,P,L,WL,coil,pm,sum}=D,tP=P.filter(e=>e.date===T),mP=P.filter(e=>String(e.date).startsWith(M)),pP=P.filter(e=>String(e.date).startsWith(PM));
- const mKg=sum(mP),mSc=sum(mP,"scrap"),rate=mKg?mSc/mKg*100:0,stock=L.reduce((t,x)=>t+Math.max(0,x.t.bal),0),act=L.filter(x=>x.t.bal>0.0005).length;
- const swM=sum(coil.filter(e=>String(e.date).startsWith(M))),swB=WL.reduce((t,l)=>{const c=wcalc(l);return t+Math.max(0,l.kg-c.coil-c.scrap)},0);
- const plC=pm.total?(pm.chem+pm.man+pm.elec)/pm.total:0,todayAll=D.A.filter(e=>e.date===T).length;
- q("#kpis").innerHTML=[
-  kpi("factory","","Production today",kg(sum(tP)),"kg",`${todayAll} entr${todayAll===1?"y":"ies"} today · Forging + Heading`),
-  kpi("trend","v","Production this month",kg(mKg,0),"kg",trend(mKg,sum(pP),mName(PM))),
-  kpi("ware","g","RM in stock",kg(stock,0),"kg",`<span class="tr ${act?"up":"fl"}">${act} lots</span> with balance`),
-  kpi("gauge",rate>3?"r":rate>1.5?"a":"g","Scrap rate this month",rate.toFixed(2),"%",`${kg(mSc,2)} kg scrap on ${kg(mKg,0)} kg`),
-  kpi("washer","s","Spring washer coiled",kg(swM,0),"kg",`${kg(swB,0)} kg RM balance this line`),
-  kpi("beaker","a","Plated this month",kg(pm.total,0),"kg",pm.total?`Rs ${plC.toFixed(2)} average cost per kg`:"No plating days this month")].join("");
- drawBar(D);drawDonut(mP);drawRings(L);drawPl(pm);drawRecent(D.A)}
-function drawBar(D){const box=q("#figBar"),W=box.clientWidth||600,H=box.clientHeight||300,l=46,r=8,t=10,b=28,iw=W-l-r,ih=H-t-b;
- const days=[];for(let i=range-1;i>=0;i--)days.push(iso(Date.now()-i*864e5));
- const bm={},sm={};for(const e of D.P)bm[e.date]=(bm[e.date]||0)+(+e.kg||0);for(const e of D.coil)sm[e.date]=(sm[e.date]||0)+(+e.kg||0);
- const v=days.map(d=>[bm[d]||0,sm[d]||0]),mx=Math.max(...v.flat(),0);
- if(!mx){box.innerHTML=`<div class="empty">${ic("activity")}No production booked in the last ${range} days.</div>`;return}
- const st=Math.pow(10,Math.floor(Math.log10(mx/4))),step=[1,2,2.5,5,10].map(k=>k*st).find(s=>s*4>=mx)||st*10,top=step*4;
- const bw=iw/range,gw=Math.max(2,Math.min(14,bw*.36)),y=val=>t+ih-val/top*ih,lab=Math.ceil(range/(W<520?5:9));
- let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily production chart">`;
- for(let k=0;k<=4;k++){const yy=y(step*k);s+=`<line x1="${l}" x2="${W-r}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)" ${k?'stroke-dasharray="3 4"':""}/><text x="${l-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mut);font-size:11px">${kg(step*k,0)}</text>`}
- days.forEach((d,i)=>{const cx=l+bw*i+bw/2,[a,c]=v[i];
-  if(a)s+=`<rect x="${cx-gw-1}" y="${y(a)}" width="${gw}" height="${t+ih-y(a)}" rx="${Math.min(3,gw/2)}" fill="#2563EB"/>`;
-  if(c)s+=`<rect x="${cx+1}" y="${y(c)}" width="${gw}" height="${t+ih-y(c)}" rx="${Math.min(3,gw/2)}" fill="#38BDF8"/>`;
-  if((range-1-i)%lab===0)s+=`<text x="${cx}" y="${H-8}" text-anchor="middle" style="fill:var(--mut);font-size:11px">${E(new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short"}))}</text>`});
- s+=`<rect id="hov" x="0" y="${t}" width="${bw}" height="${ih}" rx="4" style="fill:var(--pri);opacity:0"/></svg><div class="tip" style="opacity:0"></div>`;box.innerHTML=s;
- const svg=box.querySelector("svg"),tip=box.querySelector(".tip"),hv=box.querySelector("#hov");
- svg.addEventListener("mousemove",ev=>{const rc=svg.getBoundingClientRect(),x=(ev.clientX-rc.left)*W/rc.width,i=Math.floor((x-l)/bw);if(i<0||i>=range){tip.style.opacity=0;hv.style.opacity=0;return}
-  hv.setAttribute("x",l+bw*i);hv.style.opacity=.08;const[a,c]=v[i];
-  tip.innerHTML=`<b>${E(new Date(days[i]).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}))}</b><div><i style="background:#2563EB"></i>Screw &amp; bolt: ${kg(a,2)} kg</div><div><i style="background:#38BDF8"></i>Spring washer: ${kg(c,2)} kg</div>`;
-  tip.style.left=Math.max(90,Math.min(rc.width-90,(l+bw*i+bw/2)*rc.width/W))+"px";tip.style.top=Math.max(60,y(Math.max(a,c))*rc.height/H)+"px";tip.style.opacity=1});
- svg.addEventListener("mouseleave",()=>{tip.style.opacity=0;hv.style.opacity=0})}
-const OPS=[["Forging","#2563EB"],["Heading","#6366F1"],["Threading","#0EA5E9"],["Trimming","#94A3B8"],["Heat Treatment","#F97316"],["Plating","#06B6D4"]];
-function drawDonut(){const M=ym(today()),A=all().filter(e=>String(e.date).startsWith(M)),by={};for(const e of A)by[e.op]=(by[e.op]||0)+(+e.kg||0);
- const seg=OPS.map(([o,c])=>[o,c,by[o]||0]).filter(x=>x[2]>0),tot=seg.reduce((t,x)=>t+x[2],0),box=q("#figDonut");
- if(!tot){box.innerHTML=`<div class="empty">${ic("layers")}No production entries this month yet.</div>`;return}
- const R=60,C=2*Math.PI*R;let off=0,s=`<svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${R}" fill="none" style="stroke:var(--th)" stroke-width="20"/>`;
- for(const[o,c,v]of seg){const len=v/tot*C;s+=`<circle cx="85" cy="85" r="${R}" fill="none" stroke="${c}" stroke-width="20" stroke-dasharray="${Math.max(0,len-2)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 85 85)"><title>${E(o)}: ${kg(v,2)} kg</title></circle>`;off+=len}
- s+=`<text x="85" y="82" text-anchor="middle" style="fill:var(--tx);font-size:22px;font-weight:700">${kg(tot,0)}</text><text x="85" y="102" text-anchor="middle" style="fill:var(--mut);font-size:12px">kg this month</text></svg>`;
- box.innerHTML=`<div class="donut">${s}<div class="dl">${seg.map(([o,c,v])=>`<div><i style="background:${c}"></i>${E(o)}<b>${kg(v,0)}</b><small>${(v/tot*100).toFixed(0)}%</small></div>`).join("")}</div></div>`}
-function drawRings(L){const box=q("#rings"),a=L.filter(x=>x.l.kg>0&&x.t.bal>0.0005).map(x=>({...x,p:Math.min(100,Math.max(0,(x.t.made+x.t.scrap)/x.l.kg*100))})).sort((x,y)=>y.p-x.p).slice(0,8);
- if(!a.length){box.innerHTML=`<div class="empty" style="grid-column:1/-1">${ic("package")}No RM lots with stock. Add RM in Screw &amp; Bolt · RM incoming.</div>`;return}
- const R=34,C=2*Math.PI*R;box.innerHTML=a.map(x=>{const col=x.p>=90?"#EF4444":x.p>=75?"#F59E0B":"#2563EB";
-  return`<div class="ring" data-lot="${E(x.l.id)}" role="button" tabindex="0" title="Open lot tracking"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${R}" fill="none" style="stroke:var(--th)" stroke-width="8"/><circle cx="42" cy="42" r="${R}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${x.p/100*C} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" style="fill:var(--tx);font-size:15px;font-weight:700">${x.p.toFixed(0)}%</text></svg><b>${E(label(x.l))}</b><small>${kg(x.t.bal,0)} kg left of ${kg(x.l.kg,0)}</small></div>`}).join("")}
-q("#rings").addEventListener("click",ev=>{const r=ev.target.closest(".ring");if(!r)return;go("track");const s=q("#tLot");s.value=r.dataset.lot;s.dispatchEvent(new Event("change"))});
-q("#rings").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.classList.contains("ring"))ev.target.click()});
-function drawPl(pm){const box=q("#plBars"),e=Object.entries(pm.kg||{}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
- if(!e.length){box.innerHTML=`<div class="empty">${ic("beaker")}No plating days saved this month.</div>`;return}
- const cost=pm.total?(pm.chem+pm.man+pm.elec):0;
- box.innerHTML=e.map(([t,v])=>`<div class="hb"><span title="${E(t)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(t)}</span><div class="tk"><i style="width:${v/mx*100}%"></i></div><b>${kg(v,0)} kg</b></div>`).join("")+
- `<div class="kf" style="display:flex;justify-content:space-between;border-top:1px solid var(--bd);margin-top:14px;padding-top:12px;font-size:13px;color:var(--mut)"><span>Total <b style="color:var(--tx)">${kg(pm.total,0)} kg</b></span><span>Cost <b style="color:var(--tx)">Rs ${kg(cost,0)}</b></span></div>`}
-function drawRecent(A){const r=A.slice(0,8),head=["Date","Lot No.","Size","Part Number","Operation","Machine","Kg","Scrap %"];
- q("#recent").innerHTML="<tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr>"+(r.map(e=>`<tr><td>${E(String(e.date).split("-").reverse().join("-"))}</td><td>${E(e.lot)}</td><td>${E(e.size)}</td><td>${E(e.part)}</td><td><span class="b ${OPB[e.op]||"b-slate"}">${E(e.op)}</span></td><td>${E(e.machine)}</td><td class="n">${kg(e.kg,3)}</td><td class="n">${e.kg>0?(100*(e.scrap||0)/e.kg).toFixed(2)+"%":""}</td></tr>`).join("")||`<tr><td colspan="8" class="mut">No production yet. Add an RM lot first, then save production.</td></tr>`)}
-q("#rng").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;range=+b.dataset.d;qa("#rng button").forEach(x=>x.classList.toggle("on",x===b));drawBar(data())});
-let raf=0;const later=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(drawDash)};
-new ResizeObserver(later).observe(q("#figBar"));
-for(const n of["render","wRender","plRender"]){const o=window[n];if(typeof o==="function")window[n]=function(){const r=o.apply(this,arguments);later();return r}}
-const oApply=window.apply;if(typeof oApply==="function")window.apply=function(){const r=oApply.apply(this,arguments);if(online!==true)setSync(true);else sync.querySelector(".t").textContent="Live · "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});return r};
-
-/* ---------- login page ---------- */
-/* Shown when the server answers "not signed in" (HTTP 401), or open index.html#login to preview it.
-   It posts {username,password} to LOGIN_URL; change this to your server's sign-in address. */
-const LOGIN_URL="api.php?c=login";
-const lv=q("#loginView"),showLogin=()=>{lv.hidden=false;setTimeout(()=>q("#lgUser").focus(),50)};
-document.addEventListener("spg-login",showLogin);if(window.__spgLogin)showLogin();
-const oFetch=(...a)=>fetch(...a);
-q("#lgEye").onclick=()=>{const p=q("#lgPass");p.type=p.type==="password"?"text":"password"};
-q("#loginForm").addEventListener("submit",async ev=>{ev.preventDefault();ev.stopImmediatePropagation();const er=q("#lgErr"),bt=q("#lgGo");er.hidden=true;bt.disabled=true;
- try{const r=await oFetch(LOGIN_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:q("#lgUser").value.trim(),password:q("#lgPass").value})});
-  if(r.ok){lv.hidden=true;q("#lgPass").value="";toast("ok","Signed in","Welcome to SPG Lot Tracking.");if(location.hash==="#login")go(store.get("spg-page")||"dash");if(typeof refresh==="function")refresh()}
-  else{const j=await r.json().catch(()=>({}));er.textContent=r.status===503?(j.error||"Cannot reach Supabase."):"Wrong email or password, or account not confirmed.";er.hidden=false}}
- catch(e){er.textContent="Cannot reach the server. Check the internet connection.";er.hidden=false}
- finally{bt.disabled=false}},true);
-
-/* ---------- start ---------- */
-const h=location.hash.slice(1);
-if(h==="login"){showLogin();go(store.get("spg-page")||"dash")}else go(PAGE[h]?h:store.get("spg-page")||"dash");
-addEventListener("resize",()=>{if(innerWidth>=1024)root.classList.remove("drawer")});
-addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k==="login")showLogin();else if(PAGE[k]&&k!==cur)go(k)});
-})();
-</script>
 </body></html>
