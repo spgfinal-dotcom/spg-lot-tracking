@@ -383,7 +383,7 @@ runs=d?(d.runs||[]).map(r=>({...r})):[{size:"",type:TYPES[0],product:"",qty:""}]
 $("dMen").value=d?d.men:cfg.men;$("dMan").value=d?d.manCost:cfg.manCost;$("dS").value=d?d.mStart??"":prev?.mEnd??"";$("dE").value=d?.mEnd??"";$("dRem").value=d?.remarks||"";
 $("dChem").innerHTML=chems().map(([k,c])=>`<label>${esc(c.name)}<input type="number" min="0" step="0.001" data-c="${esc(k)}" value="${esc(d?.use?.[k]??"")}"></label>`).join("")||'<span class="mut">Add chemicals in Chemical rates first.</span>'}
 const gopts=v=>["COMMON",...types()].map(g=>`<option value="${esc(g)}"${g===v?" selected":""}>${g==="COMMON"?"All plating":esc(g)}</option>`).join("");
-function rateTable(){rateDirty=false;table("rtT",["Chemical","Used for","Rate Rs per Kg / L"],chems().map(([k,c])=>`<tr><td>${esc(c.name)}</td><td><select data-g="${esc(k)}" aria-label="Used for">${gopts(c.group)}</select></td><td><input type="number" min="0" step="0.01" data-v="${esc(k)}" aria-label="Rate" value="${esc(c.rate)}"></td></tr>`),"No chemicals yet.");$("nGroup").innerHTML=gopts("COMMON");$("gUnit").value=cfg.unitRate;$("gMult").value=cfg.mult}
+function rateTable(){rateDirty=false;table("rtT",["Chemical","Used for","Rate Rs per Kg / L","Action"],chems().map(([k,c])=>`<tr><td>${esc(c.name)}</td><td><select data-g="${esc(k)}" aria-label="Used for">${gopts(c.group)}</select></td><td><input type="number" min="0" step="0.01" data-v="${esc(k)}" aria-label="Rate" value="${esc(c.rate)}"></td><td>${canWrite?`<button type="button" data-chem-delete="${esc(k)}" style="color:var(--bad);border-color:var(--bad)" aria-label="Delete ${esc(c.name)}">Delete</button>`:""}</td></tr>`),"No chemicals yet.");$("nGroup").innerHTML=gopts("COMMON");$("gUnit").value=cfg.unitRate;$("gMult").value=cfg.mult}
 function plRender(){const latest=Object.keys(days).sort().pop();if(!monthSet&&latest){monthSet=true;$("cMonth").value=$("rMonth").value=latest.slice(0,7)}
 const v=$("cType").value;$("cType").innerHTML=types().map(t=>`<option>${esc(t)}</option>`).join("");if(v)$("cType").value=v;calc();report();if(!dayDirty)loadDay();if(!rateDirty)rateTable()}
 $("pl").addEventListener("click",ev=>{const d=ev.target.dataset;if(d.p){for(const b of document.querySelectorAll("#pl nav button")){b.classList.toggle("on",b.dataset.p===d.p);$(b.dataset.p).hidden=b.dataset.p!==d.p}}if(d.x!==undefined){runs.splice(+d.x,1);dayDirty=true;runTable()}});
@@ -396,9 +396,25 @@ if(!r.length&&!Object.keys(use).length)return say("Enter production or chemical 
 write(async()=>{await db.doc("plating_days/"+date).set({date,runs:r,use,rates,men:+$("dMen").value,manCost:+$("dMan").value,mStart:s,mEnd:e,mult:days[date]?.mult??cfg.mult,unitRate:days[date]?.unitRate??cfg.unitRate,remarks:$("dRem").value.trim()});dayDirty=false},"Plating day saved.")};
 $("dDel").onclick=()=>{const date=$("dDate").value;if(delArm!==date){delArm=date;$("dDel").textContent="Tap again to delete "+dmy(date);return}write(async()=>{await db.doc("plating_days/"+date).delete();dayDirty=false;loadDay()},"Deleted.")};
 $("rtf").addEventListener("input",()=>rateDirty=true);
+// Delete only the chosen chemical master key; never rewrite historical days.
+const chemWasUsed=(history,k)=>Object.values(history||{}).some(d=>d&&(Object.prototype.hasOwnProperty.call(d.use||{},k)||Object.prototype.hasOwnProperty.call(d.rates||{},k)));
+$("rtT").addEventListener("click",ev=>{
+ const b=ev.target.closest("button[data-chem-delete]");if(!b)return;
+ const k=b.dataset.chemDelete,c=cfg.chem?.[k];if(!c||!canWrite||busy)return;
+ if(rateDirty||dayDirty)return say("Save or discard unsaved chemical rates or daily entry changes before deleting.",true);
+ if(chemWasUsed(days,k))return say("Cannot delete this chemical: it is referenced by saved plating history.",true);
+ if(!db)return say("Shared data is not available, so nothing was deleted.",true);
+ if(!window.confirm("Delete chemical "+c.name+" from the rate master? Other records will not be changed."))return;
+ write(async()=>{
+  const history=await call("plating_days");
+  if(chemWasUsed(history,k))throw new Error("Chemical is referenced by saved plating history; deletion blocked.");
+  await db.doc("plating_cfg/main").update({chem:{[k]:null}});
+ },"Chemical deleted: "+c.name+". Other saved records are unchanged.");
+});
+
 $("rtf").onsubmit=ev=>{ev.preventDefault();const chem={};for(const i of $("rtT").querySelectorAll("[data-v]"))chem[i.dataset.v]={rate:+i.value};for(const i of $("rtT").querySelectorAll("[data-g]"))chem[i.dataset.g].group=i.value;
 const n=$("nName").value.trim();if(n){const k=n.toLowerCase().replace(/[^a-z0-9]+/g,"-");if(cfg.chem[k])return say("This chemical is already listed.",true);chem[k]={name:n,rate:+$("nRate").value,group:$("nGroup").value,order:Date.now()}}
-write(async()=>{const ref=db.doc("plating_cfg/main"),d={chem,unitRate:+$("gUnit").value,mult:+$("gMult").value};if((await ref.get()).exists)await ref.update(d);else await ref.set({...cfg,...d});rateDirty=false;$("nName").value=$("nRate").value=""},"Rates saved. New days use these rates; saved days keep their old rates.")};
+write(async()=>{const ref=db.doc("plating_cfg/main"),d={chem,unitRate:+$("gUnit").value,mult:+$("gMult").value};if((await ref.get()).exists)await ref.update(d);else await ref.set({...cfg,...d});rateDirty=false;$("nName").value=$("nRate").value="";if(!readWarning)rateTable()},"Rates saved. New days use these rates; saved days keep their old rates.")};
 for(const i of["cType","cKg","cMonth","cProd"])$(i).addEventListener("input",calc);$("rMonth").onchange=report;
 $("plCsv").onclick=()=>{const M=month($("rMonth").value);save("SPG_plating_"+$("rMonth").value+".csv",["Date","Part size","Plating type","Product","Qty Kg","Chemical","Used ML","Rate","Cost Rs","Manpower Rs","Meter start","Meter end","Remarks"],M.D.flatMap(d=>[...(d.runs||[]).map(r=>[d.date,r.size,r.type,r.product,r.qty]),...Object.entries(d.use||{}).map(([k,v])=>[d.date,"","","","",cname(k),v,d.rates?.[k],(v/1000*d.rates?.[k]).toFixed(2)]),[d.date,"","","","","","","","",d.manCost,d.mStart,d.mEnd,d.remarks]]))};
 function plStart(){const bad=()=>say("Plating data could not be loaded. Reload the page.",true);
