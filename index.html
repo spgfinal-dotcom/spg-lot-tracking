@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>SPG Lot Tracking</title>
+<script>try{var t=localStorage.getItem("spg-theme");if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem("spg-side")==="1")document.documentElement.classList.add("collapsed")}catch(e){}</script>
+<script>(function(){var f=window.fetch;if(!f)return;window.fetch=function(u){return f.apply(this,arguments).then(function(r){if(r.status===401&&String(u).indexOf("c=login")<0){window.__spgLogin=1;document.dispatchEvent(new Event("spg-login"))}return r})}})()</script>
+<script>
+/* PREVIEW ONLY: answers api.php from sample data in this browser tab. Nothing is saved to a server. */
+(function(){
+ var T=new Date();function d(n){var x=new Date(T-n*864e5);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)}
+ var seed=7;function r(){seed=(seed*16807)%2147483647;return seed/2147483647}
+ var ops=["Forging","Heading","Heading","Threading","Trimming","Heat Treatment"],mc=["Header-1","Header-3","Roller-2"];
+ var parts=[["M12x30","11347796061","FL SCR M12X30 TS17130-10.9 SS8457S1-BL-C"],["M8X20","11323908208","HEX SCREW M8X20 TS17100-8.8-SS9400"],["M6X25","11406706259","CR PAN HD SCREW M6X25 IS7483 SS8451S2-Y"],["M10X25","11381110259","SL CSK SCR M10X25 IS1365 4.8 SS8451S2-Y"]];
+ var lots={},L=[["26P01","SAE1018 8.2mm",2400,"Rajratan"],["26P02","10B21 10.5mm",1800,"JSW"],["26P03","SAE1010 6.3mm",1500,"Usha Martin"],["26P04","10B21 12.4mm",2200,"Rajratan"],["26P05","SAE1018 5.2mm",900,"JSW"]];
+ L.forEach(function(l,i){var e={};if(i<4)for(var n=0;n<45;n++)if(r()<.55){var p=parts[i%4];e["e"+i+"_"+n]={date:d(n),size:p[0],part:p[1],desc:p[2],op:ops[Math.floor(r()*6)],machine:mc[Math.floor(r()*3)],kg:Math.round((15+r()*45)*1000)/1000,scrap:Math.round((.1+r()*1.4)*1000)/1000,pcs:24}}
+  lots[l[0]+"~"+l[1].toUpperCase().replace(/[^A-Z0-9_.-]/g,"-")]={lot:l[0],date:d(50-i*5),supplier:l[3],size:l[1],kg:l[2],entries:e}});
+ var sw={"W01~2.5X1.6":{lot:"W01",date:d(26),supplier:"Bansal Wire",size:"2.5x1.6",kg:800,entries:{}}};
+ for(var n=0;n<30;n+=2)sw["W01~2.5X1.6"].entries["c"+n]={date:d(n),stage:"coil",wsize:"M6",wire:"2.5x1.6 mm",kg:Math.round((10+r()*20)*1000)/1000,scrap:.4};
+ sw["W01~2.5X1.6"].entries.h1={date:d(3),stage:"ht",wsize:"M6",wire:"2.5x1.6 mm",kg:120,party:"In-house furnace",ref:"HT-118"};
+ var days={},ty=["ALK ZN TR BLACK","ZN TR YELLOW","ALK ZN TR SILVER"];
+ for(var k=0;k<24;k+=3)days[d(k)]={date:d(k),runs:[{size:"M8",type:ty[k%3],product:"Screw & Bolt",qty:200+Math.round(r()*300)}],use:{},rates:{},men:2,manCost:1290,mStart:1000+k*12,mEnd:1012+k*12,mult:40,unitRate:10.47,remarks:""};
+ var db={lots:lots,sw_lots:sw,plating_cfg:{main:{chem:{},mult:40,unitRate:10.47,manCost:1290,men:2}},plating_days:days};
+ function merge(a,b){for(var x in b){var v=b[x];if(v===null)delete a[x];else if(v&&typeof v==="object"&&!Array.isArray(v)&&a[x]&&typeof a[x]==="object")merge(a[x],v);else a[x]=v}}
+ var real=window.fetch;
+ window.fetch=function(u,o){var s=String(u);if(s.indexOf("api.php")<0)return real.apply(this,arguments);
+  var c=(s.split("c=")[1]||"").split("&")[0];
+  if(c==="login")return Promise.resolve(new Response('{"error":"preview"}',{status:404,headers:{"Content-Type":"application/json"}}));
+  if(!db[c])return Promise.resolve(new Response('{"error":"unknown"}',{status:400}));
+  if(o&&o.method==="POST"){var b=JSON.parse(o.body);if(b.op==="set")db[c][b.id]=b.data;else if(b.op==="update"){db[c][b.id]=db[c][b.id]||{};merge(db[c][b.id],b.data)}else if(b.op==="delete")delete db[c][b.id]}
+  return new Promise(function(res){setTimeout(function(){res(new Response(JSON.stringify(db[c]),{status:200,headers:{"Content-Type":"application/json"}}))},120)})};
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: premium manufacturing ERP: calm, dense, precise.
+   IDEA: an MES/ERP console for a fastener plant: navy sidebar of process steps, white work cards, live KPIs.
+   PICTURE: dashboard KPIs, daily production bars, operation mix donut and lot consumption rings.
+   COLOUR/TYPE: Royal Blue #2563EB primary, Navy #0F172A sidebar, #F1F5F9 page, white cards, status green/amber/red; Inter.
+   LAYOUT: fixed sidebar (collapsible), sticky top bar, page header, card grid; drawer below 1024px. */
+:root{--pri:#2563EB;--pri6:#1D4ED8;--pri50:#EFF6FF;--pri100:#DBEAFE;--side:#0F172A;--side2:#1E293B;--bg:#F1F5F9;--card:#FFFFFF;--bd:#E2E8F0;--bd2:#CBD5E1;--tx:#0F172A;--tx2:#334155;--mut:#64748B;--th:#F8FAFC;--hov:#F8FAFC;--ok:#10B981;--okt:#047857;--okb:#ECFDF5;--warn:#F59E0B;--warnt:#B45309;--warnb:#FFFBEB;--err:#EF4444;--errt:#B91C1C;--errb:#FEF2F2;--ring:rgba(37,99,235,.16);--sh:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06);--sh2:0 10px 30px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.06);--sw:264px;color-scheme:light}
+:root[data-theme="dark"]{--pri:#3B82F6;--pri6:#2563EB;--pri50:rgba(59,130,246,.12);--pri100:rgba(59,130,246,.22);--side:#0B1120;--side2:#1E293B;--bg:#0F172A;--card:#152033;--bd:#23314A;--bd2:#334563;--tx:#E2E8F0;--tx2:#CBD5E1;--mut:#94A3B8;--th:#1A2740;--hov:#1A2740;--okt:#34D399;--okb:rgba(16,185,129,.14);--warnt:#FBBF24;--warnb:rgba(245,158,11,.14);--errt:#F87171;--errb:rgba(239,68,68,.14);--ring:rgba(59,130,246,.28);--sh:0 1px 2px rgba(0,0,0,.3);--sh2:0 12px 32px rgba(0,0,0,.45);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pri:#3B82F6;--pri6:#2563EB;--pri50:rgba(59,130,246,.12);--pri100:rgba(59,130,246,.22);--side:#0B1120;--side2:#1E293B;--bg:#0F172A;--card:#152033;--bd:#23314A;--bd2:#334563;--tx:#E2E8F0;--tx2:#CBD5E1;--mut:#94A3B8;--th:#1A2740;--hov:#1A2740;--okt:#34D399;--okb:rgba(16,185,129,.14);--warnt:#FBBF24;--warnb:rgba(245,158,11,.14);--errt:#F87171;--errb:rgba(239,68,68,.14);--ring:rgba(59,130,246,.28);--sh:0 1px 2px rgba(0,0,0,.3);--sh2:0 12px 32px rgba(0,0,0,.45);color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;font-feature-settings:"cv11","calt" 0;overflow-x:clip}
+button,input,select,textarea,table{font:inherit;color:inherit;font-feature-settings:"cv11","calt" 0}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button *{pointer-events:none}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.legacy,#bolt>nav,#sw>nav,#pl>nav,#msg{display:none!important}
+
+/* ---------- sidebar ---------- */
+.side{position:fixed;inset:0 auto 0 0;width:var(--sw);background:var(--side);color:#CBD5E1;display:flex;flex-direction:column;z-index:40;transition:width .2s ease,transform .2s ease;border-right:1px solid rgba(255,255,255,.04)}
+.sb-brand{display:flex;align-items:center;gap:12px;height:64px;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.06);flex:none}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--pri);display:grid;place-items:center;color:#fff;flex:none}
+.logo .i{width:20px;height:20px}
+.sb-name{line-height:1.2;white-space:nowrap;overflow:hidden}.sb-name b{display:block;color:#fff;font-size:15px;font-weight:700}.sb-name span{font-size:12px;color:#94A3B8}
+.sb-nav{flex:1;overflow-y:auto;padding:14px 12px;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+.sb-g{font-size:11.5px;font-weight:600;color:#64748B;padding:14px 12px 6px;white-space:nowrap}
+.sb-g:first-child{padding-top:2px}
+.sb-i{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;border:0;background:transparent;color:#CBD5E1;padding:9px 12px;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;text-align:left;white-space:nowrap;transition:background .2s,color .2s;min-height:40px}
+.sb-i:hover{background:rgba(255,255,255,.06);color:#fff}
+.sb-i.on{background:var(--pri);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.35)}
+.sb-i span{overflow:hidden;text-overflow:ellipsis}
+.sb-foot{padding:14px 16px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px;flex:none}
+.iatf{display:flex;align-items:center;gap:10px;font-size:12px;color:#94A3B8;white-space:nowrap;overflow:hidden}
+.iatf .i{color:var(--ok)}.iatf b{display:block;color:#E2E8F0;font-weight:600}
+.collapsed .side{--sw:76px;width:76px}
+.collapsed .sb-name,.collapsed .sb-i span,.collapsed .iatf div{display:none}
+.collapsed .sb-g{font-size:0;padding:10px 0 6px;margin:0 14px;border-top:1px solid rgba(255,255,255,.07)}
+.collapsed .sb-g:first-child{border:0;padding:0}
+.collapsed .sb-i{justify-content:center;padding:10px}
+.collapsed .sb-brand{padding:0 20px}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:35;opacity:0;pointer-events:none;transition:opacity .2s}
+
+/* ---------- top bar ---------- */
+.shell{margin-left:var(--sw);transition:margin .2s ease;min-height:100vh;display:flex;flex-direction:column}
+.collapsed .shell{margin-left:76px}
+.top{position:sticky;top:0;z-index:30;height:64px;display:flex;align-items:center;gap:14px;padding:0 24px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--bd)}
+.ibtn{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx2);cursor:pointer;transition:background .2s,border-color .2s,color .2s;flex:none;padding:0;min-height:0}
+.ibtn:hover{background:var(--hov);border-color:var(--bd2);color:var(--tx)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.crumb b{color:var(--tx);font-weight:600}.crumb .i{width:14px;height:14px}
+.qs{position:relative;margin-left:auto;width:min(340px,32vw)}
+.qs .i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);width:16px;height:16px}
+.qs input{width:100%;height:38px;padding:0 54px 0 36px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);font-size:13.5px;transition:border-color .2s,box-shadow .2s,background .2s}
+.qs input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px var(--ring);background:var(--card)}
+.qs kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--bd);border-radius:6px;padding:1px 6px;background:var(--card)}
+.qs ul{position:absolute;top:44px;left:0;right:0;margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh2);max-height:340px;overflow:auto}
+.qs li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.qs li small{margin-left:auto;color:var(--mut);font-size:12px}
+.qs li.on,.qs li:hover{background:var(--pri50);color:var(--pri)}
+.pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--th);color:var(--mut);border:1px solid var(--bd);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.pill.live{color:var(--okt);background:var(--okb);border-color:transparent}.pill.live i{background:var(--ok);box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.pill.off{color:var(--errt);background:var(--errb);border-color:transparent}.pill.off i{background:var(--err)}
+.who{display:flex;align-items:center;gap:10px;padding-left:14px;border-left:1px solid var(--bd)}
+.ava{width:36px;height:36px;border-radius:50%;background:var(--pri100);color:var(--pri);display:grid;place-items:center;font-weight:700;font-size:13px}
+.who div{line-height:1.25;font-size:13px}.who small{color:var(--mut);font-size:12px}
+
+/* ---------- page ---------- */
+main{padding:24px;flex:1;width:100%;max-width:1680px;margin:0 auto}
+.demo{background:var(--warnb);color:var(--warnt);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:10px 14px;font-size:13px;font-weight:500;margin-bottom:18px}
+.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.ph h1{margin:0;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.ph p{margin:4px 0 0;color:var(--mut);font-size:14px;max-width:72ch}
+.ph .date{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;box-shadow:var(--sh)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--sh)}
+.ch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:16px 20px;border-bottom:1px solid var(--bd)}
+.ch h3{margin:0;font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}
+.ch h3 .cnt{font-size:12px;font-weight:600;color:var(--mut);background:var(--th);border:1px solid var(--bd);border-radius:999px;padding:1px 8px}
+.ch .sub{font-size:12.5px;color:var(--mut);font-weight:400}
+section{display:flex;flex-direction:column;gap:20px}
+section>h2{display:none}
+
+/* ---------- forms ---------- */
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 18px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px 24px;box-shadow:var(--sh);position:relative;transition:border-color .2s,box-shadow .2s}
+form:has([data-cancel]:not([hidden])),form:has(#pCancel:not([hidden])),form:has(#rCancel:not([hidden])){border-color:var(--warn);box-shadow:0 0 0 4px rgba(245,158,11,.12)}
+form:has([data-cancel]:not([hidden]))::before,form:has(#pCancel:not([hidden]))::before,form:has(#rCancel:not([hidden]))::before{content:"Editing a saved record — save changes or cancel";grid-column:1/-1;display:flex;align-items:center;gap:8px;background:var(--warnb);color:var(--warnt);font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px}
+.grp{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--tx);margin-top:6px}
+.grp::after{content:"";flex:1;height:1px;background:var(--bd)}
+.grp:first-child{margin-top:0}
+.grp .i{width:16px;height:16px;color:var(--pri)}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--tx2)}
+label:has([required])>.lt::after{content:" *";color:var(--err)}
+label small{font-weight:400;font-size:12px;color:var(--mut)}
+input,select{height:42px;padding:0 12px;border:1px solid var(--bd2);border-radius:10px;background:var(--card);color:var(--tx);font-size:14px;width:100%;transition:border-color .2s,box-shadow .2s,background .2s}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+input:hover,select:hover{border-color:#94A3B8}
+input:focus,select:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px var(--ring)}
+input::placeholder{color:#94A3B8}
+input[type=number]{font-variant-numeric:tabular-nums}
+input[readonly],select:disabled{background:var(--th);color:var(--mut);cursor:default}
+#pDesc[readonly]{color:var(--tx);font-weight:600}
+.wide{grid-column:1/-1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+form .bar{padding-top:6px;border-top:1px solid var(--bd);margin-top:2px;padding-top:18px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--bd2);background:var(--card);color:var(--tx2);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s,color .2s,box-shadow .2s;white-space:nowrap}
+button:hover{background:var(--hov);border-color:#94A3B8;color:var(--tx)}
+button.main{background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3),inset 0 1px 0 rgba(255,255,255,.12);padding:0 20px}
+button.main:hover{background:var(--pri6);border-color:var(--pri6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.3)}
+button:disabled{opacity:.5;cursor:not-allowed}
+section>.bar{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 20px;box-shadow:var(--sh)}
+section>.bar label{min-width:260px}
+section>.bar button:not(.main){color:var(--pri);border-color:var(--pri100);background:var(--pri50)}
+section>.bar button:not(.main):hover{background:var(--pri100)}
+#dChem label{background:var(--th);padding:10px;border-radius:10px;border:1px solid var(--bd)}
+
+/* ---------- tables ---------- */
+.scroll{overflow:auto;max-height:68vh}
+.tcard .scroll{border-radius:0 0 14px 14px}
+form .scroll{border:1px solid var(--bd);border-radius:12px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:11px 16px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--bd)}
+th{position:sticky;top:0;z-index:2;background:var(--th);color:var(--mut);font-weight:600;font-size:12.5px}
+td{color:var(--tx2)}
+tr:last-child td{border-bottom:0}
+tbody tr,table tr{transition:background .2s}
+tr:hover td{background:var(--hov)}
+td.n{text-align:right;color:var(--tx)}
+th:has(+th:last-child:empty),td.n{font-feature-settings:"tnum"}
+td[colspan].mut{text-align:center;color:var(--mut);padding:40px 16px;white-space:normal}
+td button{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+td button[data-a^=e],td button[data-w=e]{color:var(--pri);border-color:var(--pri100);background:var(--pri50)}
+td button[data-a^=e]:hover,td button[data-w=e]:hover{background:var(--pri100)}
+td button[data-a^=d],td button[data-w=d],#dDel{color:var(--errt);border-color:transparent;background:var(--errb)}
+td button[data-a^=d]:hover,td button[data-w=d]:hover,#dDel:hover{background:var(--err);color:#fff}
+td input,td select{height:36px;font-size:13.5px}
+.neg{color:var(--errt)!important;font-weight:600}
+#mt th:first-child,#mt td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--bd)}
+#mt th:first-child{z-index:3;background:var(--th)}
+.tsearch{position:relative;display:block;width:min(280px,100%)}
+.tsearch .i{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut)}
+.tsearch input{height:36px;padding-left:34px;font-size:13px;background:var(--bg);border-color:var(--bd)}
+.tsearch input:focus{background:var(--card)}
+.nores td{text-align:center;color:var(--mut);padding:28px}
+.b{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.b::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.b-blue{background:var(--pri50);color:var(--pri)}.b-ok{background:var(--okb);color:var(--okt)}.b-warn{background:var(--warnb);color:var(--warnt)}.b-err{background:var(--errb);color:var(--errt)}
+.b-ind{background:rgba(99,102,241,.1);color:#4F46E5}.b-sky{background:rgba(14,165,233,.1);color:#0369A1}.b-org{background:rgba(249,115,22,.1);color:#C2410C}.b-cyan{background:rgba(6,182,212,.1);color:#0E7490}.b-slate{background:var(--th);color:var(--tx2)}
+:root[data-theme=dark] .b-ind{color:#A5B4FC}:root[data-theme=dark] .b-sky{color:#7DD3FC}:root[data-theme=dark] .b-org{color:#FDBA74}:root[data-theme=dark] .b-cyan{color:#67E8F9}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .b-ind{color:#A5B4FC}:root:not([data-theme=light]) .b-sky{color:#7DD3FC}:root:not([data-theme=light]) .b-org{color:#FDBA74}:root:not([data-theme=light]) .b-cyan{color:#67E8F9}}
+
+/* ---------- KPI & stats ---------- */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}@media(min-width:1560px){.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.kpi{padding:18px 20px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .2s,transform .2s,border-color .2s}
+.kpi:hover{box-shadow:var(--sh2);border-color:var(--bd2)}
+.kpi .kh{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-size:13px;font-weight:500}
+.kic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pri50);color:var(--pri)}
+.kic.g{background:var(--okb);color:var(--okt)}.kic.a{background:var(--warnb);color:var(--warnt)}.kic.r{background:var(--errb);color:var(--errt)}.kic.s{background:rgba(14,165,233,.1);color:#0EA5E9}.kic.v{background:rgba(99,102,241,.1);color:#6366F1}
+.kpi .kv{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;color:var(--tx)}
+.kpi .kv small{font-size:14px;font-weight:500;color:var(--mut);margin-left:4px}
+.kpi .kf{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+.tr{display:inline-flex;align-items:center;gap:3px;font-weight:600;padding:1px 7px;border-radius:999px;font-size:12px}
+.tr.up{background:var(--okb);color:var(--okt)}.tr.dn{background:var(--errb);color:var(--errt)}.tr.fl{background:var(--th);color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.stats div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px 16px 70px;box-shadow:var(--sh);font-size:13px;color:var(--mut);font-weight:500;position:relative;transition:box-shadow .2s}
+.stats div:hover{box-shadow:var(--sh2)}
+.stats div::before{content:"";position:absolute;left:18px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:12px;background:var(--pri50) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 14 4-4'/%3E%3Cpath d='M3.34 19a10 10 0 1 1 17.32 0'/%3E%3C/svg%3E") center no-repeat}
+.stats b{display:block;font-size:24px;font-weight:700;color:var(--tx);letter-spacing:-.02em;margin-top:2px;white-space:nowrap}
+.stats b.neg{color:var(--errt)}
+#tInfo,#wInfo{display:flex;align-items:center;gap:10px;background:var(--pri50);border:1px solid var(--pri100);color:var(--tx2);border-radius:12px;padding:12px 16px;font-weight:500}
+#tInfo::before,#wInfo::before{content:"i";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:12px;font-weight:700;flex:none}
+#cNote{display:block;color:var(--mut);font-size:12.5px;margin-top:-8px}
+
+/* ---------- dashboard ---------- */
+.dgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.dgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cb{padding:16px 20px 20px}
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.seg{display:inline-flex;background:var(--th);border:1px solid var(--bd);border-radius:10px;padding:3px}
+.seg button{height:28px;border:0;background:transparent;padding:0 12px;font-size:12.5px;color:var(--mut);border-radius:7px}
+.seg button.on{background:var(--card);color:var(--tx);box-shadow:var(--sh)}
+.lgd{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.lgd span{display:inline-flex;align-items:center;gap:6px}.lgd i{width:10px;height:10px;border-radius:3px}
+.tip{position:absolute;pointer-events:none;background:var(--side);color:#E2E8F0;border-radius:10px;padding:10px 12px;font-size:12.5px;box-shadow:var(--sh2);white-space:nowrap;z-index:5;transform:translate(-50%,-100%);margin-top:-10px;transition:opacity .15s}
+.tip b{color:#fff}.tip div{display:flex;align-items:center;gap:6px}.tip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.donut{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.donut svg{width:170px;height:170px;flex:none}
+.dl{flex:1;display:flex;flex-direction:column;gap:8px;min-width:150px}
+.dl div{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2)}.dl i{width:10px;height:10px;border-radius:3px;flex:none}.dl b{margin-left:auto;font-weight:600;color:var(--tx)}.dl small{color:var(--mut);width:42px;text-align:right}
+.rings{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.ring{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--bd);border-radius:12px;text-align:center;transition:border-color .2s,box-shadow .2s;cursor:pointer;background:var(--card)}
+.ring:hover{border-color:var(--pri);box-shadow:0 0 0 4px var(--ring)}
+.ring svg{width:84px;height:84px}
+.ring b{font-size:13px;color:var(--tx);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring small{font-size:12px;color:var(--mut)}
+.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;margin:10px 0}
+.hb .tk{height:10px;border-radius:999px;background:var(--th);overflow:hidden}.hb .tk i{display:block;height:100%;border-radius:999px;background:var(--pri);transition:width .4s}
+.hb b{font-weight:600;white-space:nowrap}
+.empty{padding:36px 16px;text-align:center;color:var(--mut);font-size:13.5px}
+.empty .i{width:28px;height:28px;color:var(--bd2);display:block;margin:0 auto 8px}
+.link{border:0;background:none;color:var(--pri);height:auto;padding:0;font-size:13px}
+.link:hover{background:none;color:var(--pri6);text-decoration:underline}
+
+/* ---------- toasts & modal ---------- */
+.toasts{position:fixed;right:20px;bottom:20px;z-index:80;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 40px))}
+.toast{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 14px 14px 16px;box-shadow:var(--sh2);font-size:13.5px;color:var(--tx2);animation:tin .2s ease}
+.toast .ti{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}
+.toast.ok .ti{background:var(--okb);color:var(--ok)}.toast.err .ti{background:var(--errb);color:var(--err)}.toast.warn .ti{background:var(--warnb);color:var(--warn)}.toast.info .ti{background:var(--pri50);color:var(--pri)}
+.toast b{display:block;color:var(--tx);font-size:14px;margin-bottom:1px}
+.toast .x{margin-left:auto;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--mut)}
+.toast.out{opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--tx);box-shadow:0 24px 60px rgba(15,23,42,.3);width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(2px)}
+dialog[open]{animation:tin .2s ease}
+.md{padding:24px}
+.md .mi{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--errb);color:var(--err);margin-bottom:14px}
+.md h3{margin:0 0 6px;font-size:17px}.md p{margin:0;color:var(--mut);font-size:14px}
+.mf{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;background:var(--th);border-top:1px solid var(--bd);border-radius:0 0 16px 16px}
+.danger{background:var(--err)!important;border-color:var(--err)!important;color:#fff!important}
+.danger:hover{background:#DC2626!important}
+
+/* ---------- login ---------- */
+.login{position:fixed;inset:0;z-index:90;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:var(--card)}
+.lg-l{background:var(--side);color:#CBD5E1;padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.lg-l::after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(37,99,235,.14)}
+.lg-l h2{color:#fff;font-size:34px;line-height:1.15;margin:0 0 14px;letter-spacing:-.02em;max-width:16ch}
+.lg-l p{max-width:44ch;margin:0;color:#94A3B8;font-size:15px}
+.lg-feat{display:grid;gap:14px;margin-top:32px;position:relative;z-index:1}
+.lg-feat div{display:flex;gap:12px;align-items:center;font-size:14px;color:#E2E8F0}
+.lg-feat span{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);display:grid;place-items:center;color:#60A5FA}
+.lg-r{display:grid;place-items:center;padding:32px;background:var(--bg)}
+.lg-card{width:min(400px,100%);padding:32px}
+.lg-card h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}.lg-card>p{margin:0 0 24px;color:var(--mut)}
+.lg-card form{display:flex;flex-direction:column;gap:16px;padding:0;border:0;box-shadow:none;background:none}
+.lg-card button.main{height:44px;width:100%;margin-top:4px}
+.pw{position:relative}.pw input{padding-right:44px}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);height:34px;width:36px;padding:0;border:0;background:none;color:var(--mut)}
+.login .sb-name{display:block!important}
+.lg-err{color:var(--errt);background:var(--errb);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:500}
+.lg-foot{margin-top:24px;font-size:12px;color:var(--mut);text-align:center}
+
+/* ---------- responsive ---------- */
+@media (max-width:1280px){.dgrid3{grid-template-columns:minmax(0,1fr)}.dgrid3>.card{grid-column:auto!important}.who div{display:none}}
+@media (max-width:1100px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1023px){.side,.collapsed .side{width:280px;--sw:280px;transform:translateX(-100%)}
+ .collapsed .sb-name,.collapsed .sb-i span,.collapsed .iatf div{display:block}.collapsed .sb-i{justify-content:flex-start;padding:9px 12px}.collapsed .sb-g{font-size:11.5px;padding:14px 12px 6px;margin:0;border:0}
+ .shell,.collapsed .shell{margin-left:0}.drawer .side{transform:none;box-shadow:var(--sh2)}.drawer .scrim{opacity:1;pointer-events:auto}
+ .qs{width:min(300px,40vw)}}
+@media (max-width:760px){main{padding:16px}.top{padding:0 12px;gap:10px}.qs{display:none}.crumb span.g{display:none}.pill .t{display:none}.pill{padding:0 10px}.who{display:none}
+ .dgrid3{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:14px}.kpi .kv{font-size:22px}.kic{width:34px;height:34px}
+ form{padding:16px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}section>.bar label{min-width:0;flex:1 1 100%}.ch{padding:14px 16px}.tsearch{width:100%}
+ .login{grid-template-columns:minmax(0,1fr)}.lg-l{display:none}.ph h1{font-size:20px}th,td{padding:10px 12px}.fig{height:240px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+@media print{.side,.top,.scrim,form,.toasts,section>.bar button,td button,.tsearch{display:none!important}.shell{margin:0!important}body{background:#fff}.card{box-shadow:none}.scroll{max-height:none;overflow:visible}th{position:static}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+<symbol id="i-factory" viewBox="0 0 24 24"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></symbol>
+<symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+<symbol id="i-coil" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+<symbol id="i-drops" viewBox="0 0 24 24"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></symbol>
+<symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+<symbol id="i-ware" viewBox="0 0 24 24"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M8 2h8v5H8z"/><path d="M10 7h4v15h-4z"/><path d="m10 11 4-1.5M10 15l4-1.5M10 19l4-1.5"/></symbol>
+<symbol id="i-washer" viewBox="0 0 24 24"><path d="M16.5 4.2A9 9 0 1 1 8 4"/><path d="M14.2 9a3.5 3.5 0 1 1-4.3.1"/><path d="m8 4 2 5M16.5 4.2 14.2 9"/></symbol>
+<symbol id="i-beaker" viewBox="0 0 24 24"><path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+</svg>
+
+<!-- login (shown when the server asks for sign-in, or at #login) -->
+<div class="login" id="loginView" hidden>
+ <div class="lg-l">
+  <div style="display:flex;align-items:center;gap:12px;position:relative;z-index:1"><div class="logo"><svg class="i"><use href="#i-bolt"/></svg></div><div class="sb-name"><b>SPG Auto Components</b><span>Pvt. Ltd.</span></div></div>
+  <div style="position:relative;z-index:1"><h2>Production and lot traceability, in one place.</h2><p>Screw &amp; bolt, spring washer and plating records for every RM lot, shared live across the plant.</p>
+   <div class="lg-feat"><div><span><svg class="i"><use href="#i-route"/></svg></span>Lot tracking from RM to finished part</div><div><span><svg class="i"><use href="#i-gauge"/></svg></span>Live RM balance and scrap rate</div><div><span><svg class="i"><use href="#i-shield"/></svg></span>IATF 16949 : 2016 · Doc No. SPG/PR/01</div></div></div>
+  <div style="font-size:12.5px;color:#64748B;position:relative;z-index:1">© SPG Auto Components Pvt. Ltd.</div>
+ </div>
+ <div class="lg-r"><div class="card lg-card">
+  <h1>Sign in</h1><p>Welcome back. Enter your details to continue.</p>
+  <form id="loginForm" autocomplete="on">
+   <label><span class="lt">Username</span><input id="lgUser" name="username" autocomplete="username" required></label>
+   <label><span class="lt">Password</span><span class="pw"><input id="lgPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="lgEye" aria-label="Show password"><svg class="i"><use href="#i-eye"/></svg></button></span></label>
+   <div class="lg-err" id="lgErr" hidden></div>
+   <button class="main" id="lgGo"><svg class="i"><use href="#i-lock"/></svg>Sign in</button>
+  </form>
+  <div class="lg-foot">SPG Lot Tracking · Authorised users only</div>
+ </div></div>
+</div>
+
+<aside class="side" id="side" aria-label="Main menu">
+ <div class="sb-brand"><div class="logo"><svg class="i"><use href="#i-bolt"/></svg></div><div class="sb-name"><b>SPG Auto Components</b><span>Lot Tracking ERP</span></div></div>
+ <div class="sb-nav" id="sbNav" role="navigation"></div>
+ <div class="sb-foot"><div class="iatf"><svg class="i"><use href="#i-shield"/></svg><div><b>IATF 16949 : 2016</b>Doc No. SPG/PR/01</div></div></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="shell">
+<header class="top">
+ <button class="ibtn" id="sideBtn" aria-label="Toggle menu" title="Toggle menu"><svg class="i"><use href="#i-panel"/></svg></button>
+ <div class="crumb" id="crumb"></div>
+ <div class="qs"><svg class="i"><use href="#i-search"/></svg><input id="qs" placeholder="Go to page…" autocomplete="off" aria-label="Go to page"><kbd>Ctrl K</kbd><ul id="qsList" hidden role="listbox"></ul></div>
+ <span class="pill" id="sync"><i></i><span class="t">Connecting…</span></span>
+ <button class="ibtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light / dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
+ <div class="who"><div class="ava">SPG</div><div><b>SPG Auto Components</b><br><small>Production</small></div></div>
+</header>
+<div class="legacy"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
+<div id="msg" role="status">Connecting to shared data…</div>
+<main>
+<div class="demo">Preview with sample data. Entries you add are kept only until you reload this page; the live site will save to your server.</div>
+<div class="ph"><div><h1 id="pgTitle">Dashboard</h1><p id="pgSub"></p></div><div class="date" id="pgDate"><svg class="i"><use href="#i-calendar"/></svg><span></span></div></div>
+
+<section id="dash" hidden>
+ <div class="kpis" id="kpis"></div>
+ <div class="dgrid">
+  <div class="card"><div class="ch"><h3>Daily production <span class="sub">Kg · Forging + Heading and Coiling</span></h3><div class="seg" id="rng"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button></div></div>
+   <div class="cb"><div class="lgd" style="margin-bottom:10px"><span><i style="background:#2563EB"></i>Screw &amp; bolt</span><span><i style="background:#38BDF8"></i>Spring washer coiling</span></div><div class="fig" id="figBar"></div></div></div>
+  <div class="card"><div class="ch"><h3>Operation mix <span class="sub">this month, Kg</span></h3></div><div class="cb"><div id="figDonut"></div></div></div>
+ </div>
+ <div class="dgrid3">
+  <div class="card" style="grid-column:span 2"><div class="ch"><h3>RM lot consumption <span class="sub">lots with stock</span></h3><button class="link" data-go="rm">View RM lots</button></div><div class="cb"><div class="rings" id="rings"></div></div></div>
+  <div class="card"><div class="ch"><h3>Plating this month <span class="sub">Kg by type</span></h3><button class="link" data-go="pmonth">Report</button></div><div class="cb" id="plBars"></div></div>
+ </div>
+ <div class="card tcard"><div class="ch"><h3>Recent production</h3><button class="link" data-go="prod">View all entries</button></div><div class="scroll"><table id="recent"></table></div></div>
+</section>
+
+<div id="bolt">
+<nav>
+<button data-t="prod" class="on">Production entry</button><button data-t="rm">RM incoming</button><button data-t="track">Lot tracking</button><button data-t="month">Monthly report</button>
+</nav>
+
+<section id="prod">
+<form id="pf">
+<div class="grp"><svg class="i"><use href="#i-package"/></svg>Lot and part</div>
+<label><span class="lt">Date</span><input type="date" id="pDate" required></label>
+<label><span class="lt">Lot No.</span><select id="pLot" required></select></label>
+<label><span class="lt">Size (e.g. M12x30)</span><input id="pSize" required list="sizes" autocomplete="off"></label>
+<label><span class="lt">Part Number</span><select id="pPart"></select></label>
+<label class="wide"><span class="lt">Description</span><input id="pDesc" readonly></label>
+<div class="grp"><svg class="i"><use href="#i-factory"/></svg>Operation</div>
+<label><span class="lt">Operation</span><select id="pOp"><option>Forging</option><option>Heading</option><option>Threading</option><option>Trimming</option><option>Heat Treatment</option><option>Plating</option></select></label>
+<label><span class="lt">Machine name</span><input id="pMc"></label>
+<div class="grp"><svg class="i"><use href="#i-gauge"/></svg>Quantity</div>
+<label><span class="lt">Production (Kg)</span><input id="pKg" type="number" step="0.001" min="0" inputmode="decimal" required></label>
+<label><span class="lt">Scrap (Kg) as on scale</span><input id="pScrap" type="number" step="0.001" min="0" max="100" inputmode="decimal"><small>624 g = 0.624</small></label>
+<label><span class="lt">1 Kg in pieces</span><input id="pPcs" type="number" step="1" min="0" inputmode="numeric"></label>
+<div class="wide bar"><button class="main" id="pSave">Save production</button><button type="button" id="pCancel" hidden>Cancel edit</button></div>
+</form>
+<datalist id="sizes"></datalist>
+<div class="card tcard"><div class="ch"><h3>Latest entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="pt" aria-label="Search table"></label></div><div class="scroll"><table id="pt"></table></div></div>
+</section>
+
+<section id="rm" hidden>
+<form id="rf">
+<label><span class="lt">Date received</span><input type="date" id="rDate" required></label>
+<label><span class="lt">RM Supplier Name</span><input id="rSup" required></label>
+<label><span class="lt">Lot No.</span><input id="rLot" required placeholder="26P01"></label>
+<label><span class="lt">RM size / grade (rod)</span><input id="rSize" required></label>
+<label><span class="lt">RM Received (Kg)</span><input id="rKg" type="number" step="0.001" min="0.001" inputmode="decimal" required></label>
+<div class="wide bar"><button class="main" id="rSave">Save RM lot</button><button type="button" id="rCancel" hidden>Cancel edit</button></div>
+</form>
+<div class="card tcard"><div class="ch"><h3>RM lots and balance</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="rt" aria-label="Search table"></label></div><div class="scroll"><table id="rt"></table></div></div>
+</section>
+
+<section id="track" hidden>
+<div class="bar"><label><span class="lt">Select Lot No. / RM size</span><select id="tLot"></select></label></div>
+<div id="tInfo" class="mut"></div><div class="stats" id="tStats"></div>
+<div class="card tcard"><div class="ch"><h3>All RM sizes in this lot number</h3></div><div class="scroll"><table id="tSizes"></table></div></div>
+<div class="card tcard"><div class="ch"><h3>Production entries for this RM size</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="tt" aria-label="Search table"></label></div><div class="scroll"><table id="tt"></table></div></div>
+</section>
+
+<section id="month" hidden>
+<div class="bar"><label><span class="lt">Month</span><input type="month" id="mMonth"></label><button id="dMonth">Download month (CSV)</button><button id="dRm">Download RM lots (CSV)</button><button id="dAll">Download all entries (CSV)</button></div>
+<div class="card tcard"><div class="ch"><h3>Quantity in Kg by date <span class="sub">CSV files open in Excel.</span></h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mt" aria-label="Search table"></label></div><div class="scroll"><table id="mt"></table></div></div>
+</section>
+</div>
+<div id="sw" hidden>
+<nav><button data-s="wrm" class="on">RM incoming</button><button data-s="wcoil">Coiling</button><button data-s="wht">Heat treatment</button><button data-s="wst">Surface treatment</button><button data-s="wtrack">Lot tracking</button></nav>
+<section id="wrm">
+<form id="wf-rm">
+<label><span class="lt">Date received</span><input type="date" name="date" required></label><label><span class="lt">RM Supplier Name</span><input name="supplier" required placeholder="Bansal Wire"></label>
+<label><span class="lt">RM Lot No.</span><input name="lot" required></label><label><span class="lt">RM size</span><input name="size" required placeholder="5.1x3.6"></label>
+<label><span class="lt">RM Received (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label>
+<div class="wide bar"><button class="main">Save RM lot</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
+<div class="card tcard"><div class="ch"><h3>Spring washer RM lots</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-rm" aria-label="Search table"></label></div><div class="scroll"><table id="wt-rm"></table></div></div></section>
+<section id="wcoil" hidden><form id="wf-coil">
+<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
+<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
+<label><span class="lt">Coiling production (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Scrap (Kg) as on scale</span><input name="scrap" type="number" step="0.001" min="0" max="100"><small>624 g = 0.624</small></label><label><span class="lt">Machine name</span><input name="machine"></label>
+<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<div class="wide bar"><button class="main">Save coiling</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
+<div class="card tcard"><div class="ch"><h3>Latest coiling entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-coil" aria-label="Search table"></label></div><div class="scroll"><table id="wt-coil"></table></div></div></section>
+<section id="wht" hidden><form id="wf-ht">
+<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
+<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
+<label><span class="lt">Sent to heat treatment (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Heat treatment vendor / furnace</span><input name="party"></label><label><span class="lt">Challan / batch no.</span><input name="ref"></label>
+<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<div class="wide bar"><button class="main">Save heat treatment</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
+<div class="card tcard"><div class="ch"><h3>Latest heat treatment entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-ht" aria-label="Search table"></label></div><div class="scroll"><table id="wt-ht"></table></div></div></section>
+<section id="wst" hidden><form id="wf-st">
+<label><span class="lt">Date</span><input type="date" name="date" required></label><label><span class="lt">RM Lot No.</span><select name="lotid" required></select></label>
+<label><span class="lt">Spring washer size</span><select name="wsize" required></select></label><label><span class="lt">Wire Size (mm)</span><select name="wire"></select><small data-note></small></label>
+<label><span class="lt">Sent for surface treatment (Kg)</span><input name="kg" type="number" step="0.001" min="0.001" required></label><label><span class="lt">Type of surface treatment</span><input name="process" placeholder="e.g. Zinc plating"></label><label><span class="lt">Vendor</span><input name="party"></label><label><span class="lt">Challan / batch no.</span><input name="ref"></label>
+<label class="wide"><span class="lt">Remarks</span><input name="remark"></label>
+<div class="wide bar"><button class="main">Save surface treatment</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
+<div class="card tcard"><div class="ch"><h3>Latest surface treatment entries</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wt-st" aria-label="Search table"></label></div><div class="scroll"><table id="wt-st"></table></div></div></section>
+<section id="wtrack" hidden><div class="bar"><label><span class="lt">Select Lot No. / RM size</span><select id="wLot"></select></label><button id="wd">Download all spring washer data (CSV)</button></div>
+<div id="wInfo" class="mut"></div><div class="stats" id="wStats"></div>
+<div class="card tcard"><div class="ch"><h3>All RM sizes in this lot number</h3></div><div class="scroll"><table id="wRms"></table></div></div>
+<div class="card tcard"><div class="ch"><h3>Washer size wise</h3></div><div class="scroll"><table id="wSizes"></table></div></div>
+<div class="card tcard"><div class="ch"><h3>Lot history</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="wHist" aria-label="Search table"></label></div><div class="scroll"><table id="wHist"></table></div></div></section>
+<datalist id="wsizes"></datalist>
+</div>
+<div id="pl" hidden>
+<nav><button data-p="pcalc" class="on">Cost calculator</button><button data-p="pmonth">Month report</button><button data-p="pday">Daily entry</button><button data-p="prate">Chemical rates</button></nav>
+<section id="pcalc"><form id="cf" onsubmit="return false">
+<label><span class="lt">Plating type</span><select id="cType"></select></label><label><span class="lt">Product</span><select id="cProd"><option>Plain washer</option><option>Spring washer</option><option>Screw &amp; Bolt</option></select></label>
+<label><span class="lt">Quantity to plate (Kg)</span><input id="cKg" type="number" min="0" step="0.001" value="500"></label><label><span class="lt">Based on actual use in month</span><input type="month" id="cMonth"></label></form>
+<div class="stats" id="cStats"></div><small id="cNote"></small><div class="card tcard"><div class="ch"><h3>Chemicals needed</h3></div><div class="scroll"><table id="cTab"></table></div></div></section>
+<section id="pmonth" hidden><div class="bar"><label><span class="lt">Month</span><input type="month" id="rMonth"></label><button id="plCsv">Download month (CSV)</button></div>
+<div class="stats" id="mStats"></div><div class="card tcard"><div class="ch"><h3>Production and cost by plating type</h3></div><div class="scroll"><table id="mType"></table></div></div>
+<div class="card tcard"><div class="ch"><h3>Chemical used</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mChem" aria-label="Search table"></label></div><div class="scroll"><table id="mChem"></table></div></div><div class="card tcard"><div class="ch"><h3>Day wise</h3><label class="tsearch"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search…" data-for="mDay" aria-label="Search table"></label></div><div class="scroll"><table id="mDay"></table></div></div></section>
+<section id="pday" hidden><form id="df">
+<div class="grp"><svg class="i"><use href="#i-calendar"/></svg>Day</div>
+<label><span class="lt">Date</span><input type="date" id="dDate" required></label><label><span class="lt">No. of workers</span><input type="number" id="dMen" min="0"></label><label><span class="lt">Manpower cost for the day (Rs)</span><input type="number" id="dMan" min="0" step="0.01"></label>
+<label><span class="lt">Meter start (kWh)</span><input type="number" id="dS" min="0" step="0.1"></label><label><span class="lt">Meter end (kWh)</span><input type="number" id="dE" min="0" step="0.1"></label><label class="wide"><span class="lt">Remarks</span><input id="dRem"></label>
+<div class="grp"><svg class="i"><use href="#i-factory"/></svg>Production</div>
+<div class="wide"><div class="scroll"><table id="dRuns"></table></div><div style="margin-top:10px"><button type="button" id="dAdd">Add production line</button></div></div>
+<div class="grp"><svg class="i"><use href="#i-flask"/></svg>Chemical used today (ML or grams)</div><div class="wide" id="dChem" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
+<div class="wide bar"><button class="main">Save day</button><button type="button" id="dDel">Delete this day</button></div></form></section>
+<section id="prate" hidden><form id="rtf"><div class="wide scroll"><table id="rtT"></table></div>
+<div class="grp"><svg class="i"><use href="#i-flask"/></svg>Add a chemical</div>
+<label><span class="lt">New chemical name</span><input id="nName"></label><label><span class="lt">Rate per Kg / Litre (Rs)</span><input id="nRate" type="number" min="0" step="0.01"></label><label><span class="lt">Used for</span><select id="nGroup"></select></label>
+<div class="grp"><svg class="i"><use href="#i-activity"/></svg>Electricity</div>
+<label><span class="lt">Electricity rate per unit (Rs)</span><input id="gUnit" type="number" step="0.01" min="0"></label><label><span class="lt">Meter multiplying factor</span><input id="gMult" type="number" min="1" step="1"></label>
+<div class="wide bar"><button class="main">Save rates</button></div></form></section>
+</div>
+</main>
+</div>
+<dialog id="cfm"><div class="md"><div class="mi"><svg class="i"><use href="#i-trash"/></svg></div><h3 id="cfmT">Delete this record?</h3><p id="cfmP">This cannot be undone.</p></div><div class="mf"><button type="button" id="cfmNo">Cancel</button><button type="button" class="danger" id="cfmYes">Delete</button></div></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+const PARTS=[["4.2X19", "11492898025", "CSK HD TAPPING SCR 4.2 X 19 (SS 304)"], ["4X4.8", "11480504056", "HAMMER DRIVE SCR 4X4.8 IS7519-SS8451S2-Y"], ["4X6.4", "11480504064", "HAMMER DRIVE SCR 4X6.4 IS7519 SS8451-8C"], ["B3.5X13", "918010501001", "B3.5X13-CL5.8-ZN 12 C4"], ["M10X20", "11381610201", "SL CSK SCR M10X20 IS1365-4.8 SS8451S2-Y"], ["M10X25", "11381110259", "SL CSK SCR M10X25 IS1365 4.8 SS8451S2-Y"], ["M10X25", "11461596039", "BUTTON HDSCR M10X25 ISO7380 8.8 SS8451S2-B"], ["M10X30", "11073810304", "BOLT M10X1.25X30 TS17130 10.9SS8451S2-YH"], ["M10X40", "11077596455", "FL BOLT M10X40 TS17130-8.8SS8457S1-BL-B"], ["M10X45", "11347796168", "FL SCR M10X45 TS17130-10.9 SS8457S1-BL-C"], ["M10X90", "11073796093", "H/FL BOLT M10X90TS 17130 10.9 SS8451S2- YH"], ["M12X30", "11347796061", "FL SCR M12X30 TS17130-10.9 SS8457S1-BL-C"], ["M12X35", "11347696121", "FL SCR M12X1.5X35TS17130 8.8SS8457S1-S-C"], ["M12X35", "11347796079", "FL SCR M12X35 TS17130-10.9 SS8457S1-BL-C"], ["M12X40", "11343596229", "HEX FL SCR M12X40 TS17130-8.8 SS8451S2-B"], ["M12X45", "11324512456", "HEX SCREW M12X45 TS17100-8.8-SS8451S2-Y"], ["M12X45", "11347596363", "HEX FL SCR M12X45 TS17130 8.8 SS8457S1-S-C"], ["M12X45", "11347796001", "FL SCR M12X45 TS17130 10.9 SS8457S1-BL-B"], ["M12X80", "11073712809", "H/FL BOLT M12X80TS17130 10.9 SS8451S2-YH"], ["M12X80", "11077512642", "FL BOLT M12X80 TS17130-8.8SS8457S1-S-B"], ["M12X90", "11073512656", "HEX FL BOLT M12X90 TS17130-8.8SS8451S2-Y"], ["M2.5X12", "11406725121", "CR PAN HD SCR M2.5X12 IS7483 HSS8451S2-Y"], ["M2X14", "11405698279", "CR PAN HD SCREW M2X14 IS7483 SS8451-8C"], ["M3X12", "11384303121", "RSD CSK SCREW M3X12 IS8911 4.8 SS8451-8C"], ["M3X12", "11406703128", "CR PAN HD SCR M3X12 IS7483 SS8451S2-Y"], ["M3X20", "11406703209", "CR PAN HD SCREW M3X20 IS7483 SS8451S2-Y"], ["M3X30", "11385903300", "CR CSK SCREW M3X30 IS7485 SS8451S2-Y"], ["M3X30", "11405603308", "CR PAN HD SCREW M3X30 IS7483 SS8451S2-Y"], ["M3X35", "11406703357", "CR PAN HD SCREW M3X35 IS7483 SS8451S2-Y"], ["M4X12", "11406704124", "CR PAN HD SCREW M4X12 IS7483 SS8451S2-Y"], ["M4X12", "11407396245", "CR PAN HD SCR M4X12 IS7483 SS8457S1-BL-B"], ["M4X16", "11406796096", "CR PAN HD SCR M4X16 IS7483 SS8451S2-B"], ["M4X17", "11407396253", "CR PAN HD SCR M4X17 IS7483 SS8457S1-BL-B"], ["M4X20", "11407804203", "CR PAN HD SCREW M4X20 TS17070-SS8451S2-Y"], ["M5X10", "11415496097", "CAP SCR M5X10 IS2269 12.9 SS8457S1-BL-B"], ["M5X12", "11387196074", "CR CSK SCR M5X12 IS7485 SS8457S1-BL-B"], ["M5X12", "11407396270", "CR PAN HD SCR M5X12 IS7483 SS8457S1-BL-B"], ["M5X16", "11385805162", "RD CSKSCR M5X16-4.8-H-JISB1111SS8451S2-Y"], ["M5X20", "11385605201", "CR CSK SCREW M5X20 IS7485  SS8451-8C"], ["M5X20", "11386005208", "CR CSK SCREW M5X20 IS7485 SS8451S2-Y"], ["M5X20", "11406705201", "CR PAN HD SCREW M5X20 IS7483-SS8451S2-Y"], ["M5X25", "11406805257", "CR PAN HD SCREW M5X25 IS7483 SS8451S2-B"], ["M5X30", "11406705309", "CR PAN HD SCREW M5X30 IS7483 SS8451S2-Y"], ["M5X35", "11406705350", "CR PAN HD SCREW M5X35 IS7483 SS8451S2-Y"], ["M6X10", "11406706101", "CR PAN HD SCREW M6X10 IS7483 SS8451S2-Y"], ["M6X12", "11405698341", "CR PAN HD SCR M6X12 IS7483 A2-50ST.STEEL"], ["M6X14", "11381206141", "SL CSK SCREW M6X14-IS1365-4.8-SS8451S2-Y"], ["M6X14", "11406706143", "CR PAN HD SCREW M6X14 IS7483 SS8451S2-Y"], ["M6X16", "11385806169", "RD CSKSCR M6X16-4.8-H-JISB1111SS8451S2-Y"], ["M6X20", "11381206205", "SL CSK SCREW M6X20-IS1365-4.8-SS8451S2-Y"], ["M6X20", "11385896028", "RD CSKSCR M6X20-4.8-H-JISB1111SS8451S2-S"], ["M6X20", "11387196040", "CR CSK SCREW M6X20 IS7485 SS8457S1-BL-B"], ["M6X20", "11388596041", "CSK SCR M6X20 IS6761 12.9SS8457S1-BL-B"], ["M6X20", "11407396296", "CR PAN HD SCR M6X20 IS7483 SS8457S1-BL-B"], ["M6X25", "11343706253", "HEX FL SCR M6X25 TS17130 10.9SS8451S2-YH"], ["M6X25", "11405606251", "CR PAN HD SCREW M6X25 IS7483 SS8451-8C"], ["M6X25", "11406706259", "CR PAN HD SCREW M6X25 IS7483 SS8451S2-Y"], ["M6X30", "11388596033", "CSK SCR M6X30 IS6761 12.9 SS8457S1-BL-B"], ["M6X30", "11406706305", "CR PAN HD SCREW M6X30 IS7483 SS8451S2-Y"], ["M6X30", "11407396377", "CR PAN HD SCREW M6X30 IS7483 SS8457S1-BL-B"], ["M6X35", "11407396237", "CR PAN HD SCR M6X35 IS7483 SS8457S1-BL-B"], ["M6X40", "11395006403", "SL CH SCREW M6X40 IS1366 4.8 SS8451S2-Y"], ["M6X45", "11077596307", "H/FL BOLT M6X45 TS17130-8.8SS8457S1-BL-B"], ["M6X45", "11388596025", "CSK SCR M6X45 IS6761 12.9 SS8457S1-BL-B"], ["M6X50", "11385806509", "RD CSKSCR M6X50 4.8-H-JISB1111SS8451S2-Y"], ["M6X8", "11324506081", "HEX SCREW M6X8 IS1364P2-8.8-SS8451S2-Y"], ["M6X8", "11406706089", "CR PAN HD SCR M6X8 IS7483 SS8451S2-Y"], ["M8X12", "11324508122", "HEX SCREW M8X12 TS17100-8.8-SS8451S2-Y"], ["M8X15", "11333508151", "HEX SCREW M8X15 TS17070-8.8-SS8451S2-Y"], ["M8X16", "11384608169", "RSD CSK SCR M8X16 IS8911 4.8 SS8451S2-Y"], ["M8X16", "11405608164", "CR PAN HD SCREW M8X16 IS7483 SS8451-8C"], ["M8X18", "11406708189", "CR PAN HD SCREW M8X18 IS7483 SS8451S2-Y"], ["M8X20", "11323908208", "HEX SCREW M8X20 TS17100-8.8-SS9400"], ["M8X20", "11381208208", "SL CSK SCREW M8X20 IS1365 4.8 SS8451S2-Y"], ["M8X20", "11407308206", "CR PAN HD SCR M8X20 IS7483 SS8457S1-S-B"], ["M8X20", "11460508209", "BUTTON HD SCR M8X20 ISO 7380 12.9 SS9400"], ["M8X25", "11347596207", "HEX FL SCR M8X25 TS17130 8.8SS8457S1-S-C"], ["M8X25", "11388596050", "CSKSOC SCR M8X25 IS6761 12.9SS8457S1-BL-B"], ["M8X25", "11406708251", "CR PAN HD SCREW M8X25 IS7483 SS8451S2-Y"], ["M8X30", "11347796206", "H/FL SCR M8X30 TS17130-10.9SS8457S1-S-C"], ["M8X40", "11077596323", "FL BOLT M8X40 TS17130-8.8SS8457S1-BL-B"], ["M8X40", "11385808404", "RD CSKSCR M8X40-4.8-H-JISB1111SS8451S2-Y"], ["M8X45", "11385808455", "RD CSKSCR M8X45-4.8-H-JISB1111SS8451S2-Y"], ["ST2.9X13", "11497404136", "TAP.SCR C-ST2.9X13-TS17245 SS8451S2-Y"], ["ST2.9X9.5", "11497404098", "CR TAP SCR C-ST2.9X9.5 TS17245 SS8451S2-Y"], ["ST3.5X13", "11492498035", "CR PAN HD TAP SCR C-ST3.5X13 TS17245-A2-50"], ["ST3.5X25", "11492498418", "CR FL PAN HD TAP SCR C-ST3.5X25 TS17249 SS8451S2-Y"], ["ST3.5X9.5", "11498496042", "FLTAPSCR C-ST3.5X9.5 TS17249 SS8457S1-BL-B"], ["ST4.2X13", "11496208139", "TAPPING SCR C-ST4.2X13 IS7170 SS8451S2-Y"], ["ST4.2X13", "11496408138", "TAPPING SCR C-ST4.2X13 IS7173-SS8451S2-Y"], ["ST4.2X13", "11496508132", "TAPPING SCR C-ST4.2X13 IS7173 SS8451S2-B"], ["ST4.2X13", "11498296027", "SCR C-ST4.2X13 TS17247/A2-50/SS8451S2-B"], ["ST4.2X13", "11498496140", "FL TAPSCR C-ST4.2X13TS17249SS8457S1-BL-B"], ["ST4.2X16", "11492498477", "FL PAN HD TAP SCR C-ST4.2X16 TS17249 A2-50"], ["ST4.2X16", "11497508161", "TAP SCREW C-ST4.2X16 TS17245 SS8451S2-B"], ["ST4.2X19", "11492498051", "CR PANHD TAP SCR C-ST4.2X19TS17245-A2-50"], ["ST4.2X19", "571509138001", "CR PANHD TAP SCR C-ST4.2X19 TS17245 - SS316"], ["ST4.2X22", "11497896021", "CR CSK SCR C-ST4.2X22 TS17246 SS8451S2-B"], ["ST4.2X25", "11496208252", "TAPPING SCR C-ST4.2X25 IS7170 SS8451S2-Y"], ["ST4.2X25", "11496408251", "TAPPING SCR C-ST4.2X25 IS7173 SS8451S2-Y"], ["ST4.2X9.5", "11492498256", "CR FL PAN HD TAP SCR C-ST4.2X9.5 TS17249"], ["ST4.8X13", "11498496077", "TAP SCR C-ST4.8X13 TS17249 SS8457S1-BL-B"], ["ST4.8X16", "11492498302", "FL TAP SCR C-ST4.8X16 TS17249SS8451S2-Y"], ["ST4.8X16", "11492498485", "FL PAN HD TAP SCR C-ST4.8X16TS17249A2-50"], ["ST4.8X16", "11498496026", "FL TAPSCR C-ST4.8X16 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498496093", "FL TAPSCR C-ST4.8X19 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498596012", "TAP SCR C-ST4.8X19 TS17245 SS8457S1-BL-"], ["ST4.8X19", "289481108001", "CR PANHD TAP SCR C-ST4.8X19 TS17245-A2-50"], ["ST4.8X22", "11492885225", "CSK TAP SCR C-ST4.8X22 TS17246 SS8451S2-Y"], ["ST4.8X22", "11497396109", "FL TAP SCR C-ST4.8X22 TS17249 SS8451S2-B"], ["ST4.8X22", "11497410225", "P/HD TAP.SCR C-ST4.8X22 TS17245 SS8451S2-Y"], ["ST4.8X22", "11498696017", "CSKTAPSCR C-ST4.8X22 TS17246 SS8457S1-BL-A"], ["ST4.8X22", "11498696050", "CSKTAP SCR C-ST4.8X22 TS17246 SS8457S1-BL-B"], ["ST4.8X25", "11492498183", "SCR C-ST4.8X25 S2-N ISO 10510 SS8451S2-B"], ["ST4.8X27", "11498596021", "TAP.SCR C-ST 4.8X27 TS17245SS8457S1-BL-B"], ["ST4.8X32", "11497396087", "FL TAP SCR C-ST4.8X32 TS17249 SS8451S2-B"], ["ST4.8X50", "11492410502", "CR PAN HD TAPPING SCR C-ST4.8X50 TS17245"], ["ST4.8X9.5", "11497310093", "P/HD TAPSCR C-ST4.8X9.5TS17249SS8451S2-Y"], ["ST4.8X9.5", "11498696041", "CR CSK SCR C-ST4.8X9.5 TS17246 SS8457S1-BL-B"], ["ST5.5X16", "11497312169", "FL TAP SCR C-ST5.5X16 TS17249 SS8451S2-Y"]];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const f=n=>Number(n||0).toFixed(3);
+const norm=s=>String(s).toUpperCase().replace(/\s/g,"");
+const lotId=(lot,size)=>[lot,norm(size).replace(/\*/g,"X")].filter(Boolean).map(x=>x.replace(/[^A-Z0-9_.-]/g,"-")).join("~").slice(0,60);
+const label=l=>l.size?l.lot+" / "+l.size:l.lot;
+const dup=(set,lot,size,self)=>Object.values(set).some(l=>l.id!==self&&l.lot===lot&&norm(l.size||"")===norm(size));
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const dmy=s=>String(s||"").split("-").reverse().join("-");
+const say=(t,bad)=>{$("msg").textContent=t;$("msg").className=bad?"neg":"ok"};
+let db=null,dl=null,lots={},canWrite=true,editE=null,editL=null,armed="",busy=false;
+const uses=o=>o==="Forging"||o==="Heading";
+const entries=l=>Object.entries(l.entries||{}).filter(([,e])=>e).map(([id,e])=>({id,...e,lotId:l.id,lot:label(l)}));
+const all=()=>Object.values(lots).flatMap(entries).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+function totals(l,skip){let made=0,scrap=0;for(const e of entries(l))if(uses(e.op)&&e.id!==skip){made+=+e.kg||0;scrap+=+e.scrap||0}return{made,scrap,bal:Math.round((l.kg-made-scrap)*1000)/1000}}
+const table=(id,head,rows,empty)=>{$(id).innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.join("")||`<tr><td colspan="${head.length}" class="mut">${esc(empty)}</td></tr>`)};
+const td=v=>"<td>"+esc(v)+"</td>",num=(v,c="")=>`<td class="n ${c}">${esc(v)}</td>`;
+const acts=(k,id,lot)=>canWrite?`<td><button data-a="e${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">Edit</button> <button data-a="d${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">${armed===k+id?"Tap again to delete":"Delete"}</button></td>`:"<td></td>";
+const PH=["Date","Lot No.","Size","Part Number","Description","Operation","Machine","Kg","Nos","Scrap Kg","Scrap %"];
+const nos=e=>e.pcs?Math.round(e.kg*e.pcs):"";
+const pct=e=>e.kg>0?(100*(e.scrap||0)/e.kg).toFixed(2)+"%":"";
+const prow=e=>td(dmy(e.date))+td(e.lot)+td(e.size)+td(e.part)+td(e.desc)+td(e.op)+td(e.machine)+num(f(e.kg))+num(nos(e))+num(f(e.scrap))+num(pct(e));
+function options(sel,first){const v=sel.value;sel.innerHTML=`<option value="">${first}</option>`+Object.values(lots).sort((a,b)=>a.lot.localeCompare(b.lot)).map(l=>`<option value="${esc(l.id)}">${esc(label(l))} (balance ${f(totals(l).bal)} kg)</option>`).join("");sel.value=lots[v]?v:""}
+function monthData(){const m=$("mMonth").value,g=new Map();for(const e of all())if(String(e.date).startsWith(m)){const k=[e.size,e.part,e.desc,e.op,e.machine,e.lot];const id=JSON.stringify(k);if(!g.has(id))g.set(id,{k,d:Array(31).fill(0),kg:0,nos:0,scrap:0});const r=g.get(id);r.d[+e.date.slice(8)-1]+=+e.kg;r.kg+=+e.kg;r.nos+=+nos(e)||0;r.scrap+=+e.scrap||0}
+return{head:["Size","Part Number","Description","Operation","Machine","Lot No.",...Array.from({length:31},(_,i)=>String(i+1)),"Total Kg","Total Nos","Scrap Kg"],rows:[...g.values()].map(r=>[...r.k,...r.d.map(x=>x?f(x):""),f(r.kg),r.nos||"",f(r.scrap)])}}
+function render(){
+options($("pLot"),"Select lot");options($("tLot"),"Select lot");
+table("pt",[...PH,""],all().slice(0,50).map(e=>"<tr>"+prow(e)+acts("p",e.id,e.lotId)+"</tr>"),"No production yet. Add an RM lot first, then save production here.");
+table("rt",["Date","Supplier","Lot No.","RM size / grade","Received Kg","Made Kg","Scrap Kg","Balance Kg",""],Object.values(lots).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(l=>{const t=totals(l);return"<tr>"+td(dmy(l.date))+td(l.supplier)+td(l.lot)+td(l.size)+num(f(l.kg))+num(f(t.made))+num(f(t.scrap))+num(f(t.bal),t.bal<0?"neg":"")+acts("l",l.id,l.id)+"</tr>"}),"No RM lots yet. Save the first one with the form above.");
+const l=lots[$("tLot").value];
+$("tInfo").textContent=l?`Supplier: ${l.supplier} | Received: ${dmy(l.date)} | Rod: ${l.size||"not entered"}`:"Choose a lot to see its full history.";
+if(l){const t=totals(l);$("tStats").innerHTML=[["RM received",l.kg],["Bolt / screw made",t.made],["Scrap",t.scrap],["Balance RM",t.bal]].map(([a,v])=>`<div>${a}<b class="${v<0?"neg":""}">${f(v)} kg</b></div>`).join("")}else $("tStats").innerHTML="";
+table("tSizes",["RM size","Received Kg","Made Kg","Scrap Kg","Balance Kg"],l?[...Object.values(lots).filter(x=>x.lot===l.lot).map(x=>{const t=totals(x);return[x.size||"-",x.kg,t.made,t.scrap,t.bal]})].map(r=>"<tr>"+td(r[0])+r.slice(1).map(v=>num(f(v),v<0?"neg":"")).join("")+"</tr>"):[],"Choose a lot.");
+table("tt",PH,l?entries(l).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>"<tr>"+prow(e)+"</tr>"):[],"No entries to show.");
+const m=monthData();table("mt",m.head,m.rows.map(r=>"<tr>"+r.map(td).join("")+"</tr>"),"No production in this month.");
+}
+function part(keep){const s=norm($("pSize").value),m=PARTS.filter(p=>p[0]===s);
+$("pPart").innerHTML=(m.length===1?"":`<option value="">${m.length?"Select ("+m.length+" choices)":s?"Size not in part list":"Type size first"}</option>`)+m.map(p=>`<option value="${esc(p[1])}">${esc(p[1])} - ${esc(p[2])}</option>`).join("");
+if(keep)$("pPart").value=keep;desc()}
+function desc(){const p=PARTS.find(p=>p[0]===norm($("pSize").value)&&p[1]===$("pPart").value);$("pDesc").value=p?p[2]:""}
+$("sizes").innerHTML=[...new Set(PARTS.map(p=>p[0]))].map(s=>`<option value="${esc(s)}">`).join("");
+$("pSize").addEventListener("input",()=>part());$("pPart").addEventListener("change",desc);part();
+$("pDate").value=$("rDate").value=today();$("mMonth").value=today().slice(0,7);
+$("tLot").onchange=$("mMonth").onchange=render;
+document.querySelector("nav").onclick=ev=>{const t=ev.target.dataset.t;if(!t)return;for(const b of document.querySelectorAll("#bolt nav button")){b.classList.toggle("on",b.dataset.t===t);$(b.dataset.t).hidden=b.dataset.t!==t}};
+function resetP(){editE=null;for(const i of["pKg","pScrap"])$(i).value="";$("pSave").textContent="Save production";$("pCancel").hidden=true;$("pLot").disabled=false}
+function resetL(){editL=null;$("rf").reset();$("rDate").value=today();$("rLot").readOnly=false;$("rSave").textContent="Save RM lot";$("rCancel").hidden=true}
+$("pCancel").onclick=resetP;$("rCancel").onclick=resetL;
+async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy)return;busy=true;try{await fn();say(ok)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false}}
+let overOk="";
+$("pf").onsubmit=ev=>{ev.preventDefault();const l=lots[$("pLot").value];if(!l)return say("Select a lot.",true);
+const multi=PARTS.filter(p=>p[0]===norm($("pSize").value)).length;if(multi&&!$("pPart").value)return say("Select the part number.",true);
+const e={date:$("pDate").value,size:$("pSize").value.trim(),part:$("pPart").value,desc:$("pDesc").value,op:$("pOp").value,machine:$("pMc").value.trim(),kg:+$("pKg").value,scrap:+$("pScrap").value,pcs:+$("pPcs").value};
+const id=editE||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const left=totals(l,editE).bal-(uses(e.op)?e.kg+e.scrap:0),key=JSON.stringify([l.id,e]);
+if(left<-0.0005&&overOk!==key){overOk=key;return say(`This is ${f(-left)} kg more than the RM balance of lot ${l.lot}. Check the weight. Press Save again to keep it.`,true)}
+write(async()=>{await db.doc("lots/"+l.id).update({entries:{[id]:e}});resetP()},"Production saved.")};
+$("rf").onsubmit=ev=>{ev.preventDefault();const lot=$("rLot").value.trim().toUpperCase(),size=$("rSize").value.trim(),id=editL||lotId(lot,size);
+const d={lot,date:$("rDate").value,supplier:$("rSup").value.trim(),size:$("rSize").value.trim(),kg:+$("rKg").value};
+if(!lot)return say("Enter the lot number.",true);
+if(dup(lots,lot,size,editL))return say("Lot "+lot+" already has this RM size. Use Edit to change it.",true);
+write(async()=>{const ref=db.doc("lots/"+id);if(editL)await ref.update(d);else{if((await ref.get()).exists)throw{code:"lot "+lot+" already exists, use Edit"};await ref.set({...d,entries:{}})}const more=!editL;resetL();if(more){$("rLot").value=d.lot;$("rSup").value=d.supplier;$("rDate").value=d.date}},"RM saved. For another size in this lot, enter the size and Kg, then Save.")};
+document.body.addEventListener("click",ev=>{const{a,id,lot}=ev.target.dataset;if(!a)return;const l=lots[lot];if(!l)return;
+if(a==="ep"){const e=l.entries[id];editE=id;$("pLot").value=lot;$("pLot").disabled=true;$("pDate").value=e.date;$("pSize").value=e.size;part(e.part);$("pOp").value=e.op;$("pMc").value=e.machine;$("pKg").value=e.kg;$("pScrap").value=e.scrap;$("pPcs").value=e.pcs||"";$("pSave").textContent="Save changes";$("pCancel").hidden=false;$("pf").scrollIntoView()}
+if(a==="el"){editL=lot;$("rLot").value=l.lot;$("rLot").readOnly=true;$("rDate").value=l.date;$("rSup").value=l.supplier;$("rSize").value=l.size;$("rKg").value=l.kg;$("rSave").textContent="Save changes";$("rCancel").hidden=false;$("rf").scrollIntoView()}
+if(a==="dp"||a==="dl"){const k=a[1]+id;if(a==="dl"&&entries(l).length)return say("This lot has production entries. Delete those first.",true);
+if(armed!==k){armed=k;return render()}armed="";write(()=>a==="dp"?db.doc("lots/"+lot).update({entries:{[id]:null}}):db.doc("lots/"+lot).delete(),"Deleted.")}});
+const cell=v=>{let s=String(v??"");if(/^[=+@-]/.test(s)&&isNaN(+s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+async function save(name,head,rows){if(!dl)return say("Download is not available in this view.",true);try{await dl.save({filename:name,data:"﻿"+[head,...rows].map(r=>r.map(cell).join(",")).join("\r\n")})}catch(e){if(e.code!=="declined")say("Download failed. Try again.",true)}}
+$("dMonth").onclick=()=>{const m=monthData();save("SPG_production_"+$("mMonth").value+".csv",m.head,m.rows)};
+$("dRm").onclick=()=>save("SPG_RM_lots_"+today()+".csv",["Date","Supplier","Lot No.","RM size","Received Kg","Made Kg","Scrap Kg","Balance Kg"],Object.values(lots).map(l=>{const t=totals(l);return[l.date,l.supplier,l.lot,l.size,f(l.kg),f(t.made),f(t.scrap),f(t.bal)]}));
+$("dAll").onclick=()=>save("SPG_entries_"+today()+".csv",PH,all().map(e=>[e.date,e.lot,e.size,e.part,e.desc,e.op,e.machine,f(e.kg),nos(e),f(e.scrap),pct(e)]));
+const WS=[["M3", "1.3x0.8 mm"], ["M3.5", "1.3x0.8 mm"], ["M4", "1.5x0.9 mm"], ["M5", "1.8x1.2 mm"], ["M6", "2.5x1.6 mm"], ["M6 C", "2.5x1.6 mm"], ["M8", "3x2 mm"], ["M8", "2.4x1.2 mm"], ["M8 C", "3x2 mm"], ["M10", "3.5x2.2 mm"], ["M10 C", "3.5x2.2 mm"], ["M10 H", "4x2.5 mm"], ["10 SQ", "2.5x2.5 mm"], ["M12", "4x2.5 mm"], ["M14", "4.5x3 mm"], ["M16", "5x3.5 mm"], ["M18", "5x3.5 mm"], ["M20", "6x4 mm"], ["30 Sq", "6x6 mm"], ["1/2\"", "4.4x3.2 mm"], ["1/4\"", "2.8x1.6 mm"], ["1/4\" Sq", "1.6x1.6 mm"], ["3/4\"", "6x4 mm"], ["3/16\"", "1.6x1.2 mm"], ["5/16\"", "3.2x2 mm"], ["5/16\" Sq", "2x2 mm"], ["9/16\"", "4.8x3.6 mm"], ["5/8\"", "6x4 mm"], ["5/8\" SQ", "3.6x3.6 mm"], ["3/8\"", "3.6x2.4 mm"], ["3/8\" H", "3.7x3 mm"], ["7/16\"", "4.5x3 mm"], ["M22", "6x4 mm"], ["M24", "7x5 mm"], ["M27", "7x5 mm"]];
+const wname=v=>{const m=WS.find(x=>norm(x[0])===norm(v));return m?m[0]:norm(v)};
+const wires=v=>WS.filter(x=>norm(x[0])===norm(v)).map(x=>x[1]);
+const wr=e=>e.wire||(wires(e.wsize).length===1?wires(e.wsize)[0]:"");
+const dim=v=>norm(v||"").replace(/MM/g,"").replace(/\*/g,"X");
+const nums=v=>dim(v).split("X").map(Number);
+function near(rm){const a=nums(rm),hit=tol=>WS.filter(x=>{const b=nums(x[1]);return a.length===2&&Math.abs(a[0]-b[0])<=tol&&Math.abs(a[1]-b[1])<=tol});const ex=hit(.001);return{list:ex.length?ex:hit(.1001),exact:ex.length>0}}
+function wSize(k,keep){const m=wf(k),l=wl[m.lotid.value],v=keep??m.wsize.value,n=l?near(l.size):{list:[],exact:false},fit=[...new Set(n.list.map(x=>x[0]))],rest=[...new Set(WS.map(x=>x[0]))].filter(x=>!fit.includes(x));
+const opt=a=>a.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+m.wsize.innerHTML=`<option value="">${l?"Select washer size":"Select lot first"}</option>`+(l?(fit.length?`<optgroup label="${n.exact?"For RM":"Closest to RM"} ${esc(l.size)}">${opt(fit)}</optgroup>`:"")+`<optgroup label="${fit.length?"Other sizes":"No size in list for RM "+esc(l.size)}">${opt(rest)}</optgroup>`:"")+(v&&!WS.some(x=>x[0]===v)?opt([v]):"");
+m.wsize.value=v;if(m.wsize.selectedIndex<0)m.wsize.value=""}
+function wPick(k){const m=wf(k),l=wl[m.lotid.value];m.wsize.value="";wSize(k,"");if(l){const n=near(l.size),fit=[...new Set(n.list.map(x=>x[0]))];if(fit.length===1)m.wsize.value=fit[0]}wMatch(k)}
+function wMatch(k){const m=wf(k),l=wl[m.lotid.value];wFill(k);if(l){const h=near(l.size).list.filter(x=>x[0]===m.wsize.value);if(h.length===1){m.wire.value=h[0][1];wNote(k)}}}
+function wFill(k,keep){const m=wf(k),z=m.wsize.value,o=wires(z);m.wire.innerHTML=(o.length===1?"":`<option value="">${o.length?"Select ("+o.length+" choices)":z?"Size not in list":"Type size first"}</option>`)+o.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");if(keep)m.wire.value=keep;wNote(k)}
+function wNote(k){const m=wf(k),l=wl[m.lotid.value],v=m.wire.value;m.querySelector("[data-note]").textContent=l&&v&&dim(l.size)!==dim(v)?`Check: RM size of this lot is ${l.size}`:""}
+let wl={},wEdit={},wArm="",wOver="";
+const ST={coil:"Coiling",ht:"Heat treatment",st:"Surface treatment"},KEYS=["rm","coil","ht","st"];
+const wE=l=>Object.entries(l.entries||{}).filter(([,e])=>e).map(([id,e])=>({...e,id,lotid:l.id,lot:label(l)})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+const wsum=(a,st,k="kg")=>Math.round(a.filter(e=>e.stage===st).reduce((t,e)=>t+(+e[k]||0),0)*1000)/1000;
+const wcalc=(l,a=wE(l))=>({coil:wsum(a,"coil"),scrap:wsum(a,"coil","scrap"),ht:wsum(a,"ht"),st:wsum(a,"st")});
+const r3=n=>Math.round(n*1000)/1000,wf=k=>$("wf-"+k);
+const wbtn=(k,id,lot)=>canWrite?`<td><button data-w="e" data-k="${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">Edit</button> <button data-w="d" data-k="${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">${wArm===k+id?"Tap again to delete":"Delete"}</button></td>`:"<td></td>";
+const WH=["Date","Stage","RM Lot No.","Washer size","Wire size","Kg","Scrap Kg","Machine / Vendor","Process","Challan","Remarks"];
+const wvals=e=>[dmy(e.date),ST[e.stage],e.lot,e.wsize,wr(e),f(e.kg),e.stage==="coil"?f(e.scrap):"",e.machine||e.party||"",e.process||"",e.ref||"",e.remark||""];
+function wRender(){
+const L=Object.values(wl).sort((a,b)=>String(b.date).localeCompare(String(a.date))),A=L.flatMap(wE);
+for(const s of[wf("coil").lotid,wf("ht").lotid,wf("st").lotid,$("wLot")]){const v=s.value;s.innerHTML='<option value="">Select lot</option>'+L.map(l=>`<option value="${esc(l.id)}">${esc(label(l))}</option>`).join("");s.value=wl[v]?v:""}
+for(const k of["coil","ht","st"])wSize(k);
+$("wsizes").innerHTML=[...new Set([...WS.map(x=>x[0]),...A.map(e=>e.wsize)])].map(v=>`<option value="${esc(v)}">`).join("");
+table("wt-rm",["Date","Supplier","RM Lot No.","RM size","Received Kg","Coiled Kg","Scrap Kg","RM Balance Kg",""],L.map(l=>{const c=wcalc(l),b=r3(l.kg-c.coil-c.scrap);return"<tr>"+[dmy(l.date),l.supplier,l.lot,l.size].map(td).join("")+num(f(l.kg))+num(f(c.coil))+num(f(c.scrap))+num(f(b),b<0?"neg":"")+wbtn("rm",l.id,l.id)+"</tr>"}),"No spring washer RM yet. Save the first lot above.");
+for(const k of["coil","ht","st"])table("wt-"+k,[...WH,""],A.filter(e=>e.stage===k).reverse().slice(0,50).map(e=>"<tr>"+wvals(e).map(td).join("")+wbtn(k,e.id,e.lotid)+"</tr>"),"No entries yet.");
+const l=wl[$("wLot").value],a=l?wE(l):[];
+$("wInfo").textContent=l?`Supplier: ${l.supplier} | Received: ${dmy(l.date)} | RM size: ${l.size}`:"Choose a lot to see its full history.";
+if(l){const c=wcalc(l,a);$("wStats").innerHTML=[["RM received",l.kg],["Coiling production",c.coil],["Coiling scrap",c.scrap],["RM balance",r3(l.kg-c.coil-c.scrap)],["Sent to heat treatment",c.ht],["Waiting for heat treatment",r3(c.coil-c.ht)],["Sent for surface treatment",c.st],["Waiting for surface treatment",r3(c.ht-c.st)]].map(([n,v])=>`<div>${n}<b class="${v<0?"neg":""}">${f(v)} kg</b></div>`).join("")}else $("wStats").innerHTML="";
+table("wRms",["RM size","Received Kg","Coiled Kg","Scrap Kg","RM Balance Kg"],l?Object.values(wl).filter(x=>x.lot===l.lot).map(x=>{const c=wcalc(x);return"<tr>"+td(x.size)+[x.kg,c.coil,c.scrap,r3(x.kg-c.coil-c.scrap)].map(v=>num(f(v),v<0?"neg":"")).join("")+"</tr>"}):[],"Choose a lot.");
+table("wSizes",["Washer size","Coiled Kg","Heat treatment Kg","Waiting for HT","Surface treatment Kg","Waiting for surface"],[...new Set(a.map(e=>JSON.stringify([e.wsize,wr(e)])))].map(z=>{const c=wcalc(l,a.filter(e=>JSON.stringify([e.wsize,wr(e)])===z));return"<tr>"+td(JSON.parse(z).filter(Boolean).join(" / "))+[c.coil,c.ht,r3(c.coil-c.ht),c.st,r3(c.ht-c.st)].map(v=>num(f(v),v<0?"neg":"")).join("")+"</tr>"}),"No entries to show.");
+table("wHist",WH,a.map(e=>"<tr>"+wvals(e).map(td).join("")+"</tr>"),"No entries to show.");
+}
+function wReset(k){const m=wf(k),d=m.date?.value;m.reset();m.date.value=today();delete wEdit[k];if(m.lotid)m.lotid.disabled=false;if(m.lot)m.lot.readOnly=false;m.querySelector("[data-cancel]").hidden=true;if(m.wsize){wSize(k,"");wFill(k)}}
+for(const k of KEYS){wReset(k);wf(k).querySelector("[data-cancel]").onclick=()=>wReset(k);
+wf(k).onsubmit=ev=>{ev.preventDefault();const m=wf(k),v={};for(const el of m.elements)if(el.name)v[el.name]=el.type==="number"?+el.value:el.value.trim();
+if(k==="rm"){const old=wEdit.rm,lot=v.lot.toUpperCase(),id=old?old.lot:lotId(lot,v.size);if(!lot)return say("Enter the lot number.",true);if(dup(wl,lot,v.size,old?.lot))return say("Lot "+lot+" already has this RM size. Use Edit to change it.",true);
+return write(async()=>{const ref=db.doc("sw_lots/"+id),d={...v,lot};if(old)await ref.update(d);else{if((await ref.get()).exists)throw{code:"lot "+lot+" already exists, use Edit"};await ref.set({...d,entries:{}})}wReset(k);if(!old){const m=wf("rm");m.lot.value=lot;m.supplier.value=d.supplier;m.date.value=d.date}},"RM saved. For another size in this lot, enter the size and Kg, then Save.")}
+const l=wl[v.lotid];if(!l)return say("Select a lot.",true);if(!v.wsize)return say("Enter the washer size.",true);
+const{lotid,...e}=v;e.stage=k;e.wsize=wname(e.wsize);if(wires(e.wsize).length&&!e.wire)return say("Select the wire size.",true);
+const old=wEdit[k],id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),others=wE(l).filter(x=>x.id!==id),same=wcalc(l,others.filter(x=>x.wsize===e.wsize&&(!wr(x)||!e.wire||wr(x)===e.wire))),c=wcalc(l,others);
+const left=r3(k==="coil"?l.kg-c.coil-c.scrap-e.kg-e.scrap:k==="ht"?same.coil-same.ht-e.kg:same.ht-same.st-e.kg),key=JSON.stringify([k,lotid,e]);
+if(left<0&&wOver!==key){wOver=key;return say(`This is ${f(-left)} kg more than ${k==="coil"?"the RM balance":k==="ht"?"the coiled quantity waiting for this size":"the heat treated quantity waiting for this size"}. Check it. Press Save again to keep it.`,true)}
+write(async()=>{await db.doc("sw_lots/"+l.id).update({entries:{[id]:e}});wReset(k)},ST[k]+" saved.")}}
+$("sw").addEventListener("click",ev=>{const d=ev.target.dataset;
+if(d.s){for(const b of document.querySelectorAll("#sw nav button")){b.classList.toggle("on",b.dataset.s===d.s);$(b.dataset.s).hidden=b.dataset.s!==d.s}return}
+if(!d.w)return;const{w,k,id,lot}=d,l=wl[lot];if(!l)return;
+if(w==="e"){const m=wf(k),src=k==="rm"?l:{...l.entries[id],lotid:lot};for(const el of m.elements)if(el.name)el.value=src[el.name]??"";wEdit[k]={id,lot};if(m.wsize){wSize(k,src.wsize);wFill(k,wr(src))}if(m.lotid)m.lotid.disabled=true;if(k==="rm")m.lot.readOnly=true;m.querySelector("[data-cancel]").hidden=false;m.scrollIntoView();return}
+if(k==="rm"&&wE(l).length)return say("This lot has entries. Delete those first.",true);
+if(wArm!==k+id){wArm=k+id;return wRender()}wArm="";write(()=>k==="rm"?db.doc("sw_lots/"+lot).delete():db.doc("sw_lots/"+lot).update({entries:{[id]:null}}),"Deleted.")});
+$("wLot").onchange=wRender;
+for(const k of["coil","ht","st"]){const m=wf(k);m.wsize.onchange=()=>wMatch(k);m.lotid.onchange=()=>wPick(k);m.wire.onchange=()=>wNote(k);wSize(k);wFill(k)}
+$("wd").onclick=()=>save("SPG_spring_washer_"+today()+".csv",["RM date","Supplier","RM size","RM received Kg",...WH],Object.values(wl).flatMap(l=>{const h=[l.date,l.supplier,l.size,f(l.kg)],a=wE(l);return a.length?a.map(e=>[...h,...wvals(e)]):[[...h,"","",l.lot]]}));
+const SEC=[["goBolt","bolt"],["goSw","sw"],["goPl","pl"]];for(const[b,show]of SEC)$(b).onclick=()=>{for(const[bb,x]of SEC){$(x).hidden=x!==show;$(bb).classList.toggle("on",x===show)}};
+function swStart(){db.collection("sw_lots").limit(1000).onSnapshot(s=>{wl={};for(const d of s.docs)wl[d.id]={...d.data(),id:d.id};wRender()},()=>say("Spring washer data could not be loaded. Reload the page.",true))}
+wRender();
+
+let days={},cfg={chem:{},mult:40,unitRate:10.47,manCost:1290,men:2},runs=[],monthSet=false,delArm="",dayDirty=false,rateDirty=false;
+const TYPES=["ALK ZN TR BLACK","ALK ZN TR SILVER","ZN TR YELLOW","ZN HEXA YELLOW"];
+const types=()=>[...new Set([...TYPES,...Object.values(days).flatMap(d=>(d.runs||[]).map(r=>r.type))])];
+const rs=n=>"Rs "+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});
+const chems=()=>Object.entries(cfg.chem||{}).filter(([,c])=>c).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+const cname=k=>cfg.chem?.[k]?.name||k;
+function month(m){const D=Object.values(days).filter(d=>d.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date)),kg={},use={},cost={};let man=0,rd=[],rate=cfg.unitRate,mult=cfg.mult;
+for(const d of D){for(const r of d.runs||[])kg[r.type]=(kg[r.type]||0)+ +r.qty;for(const[k,v]of Object.entries(d.use||{})){use[k]=(use[k]||0)+v/1000;cost[k]=(cost[k]||0)+v/1000*(d.rates?.[k]??cfg.chem?.[k]?.rate??0)}man+=+d.manCost||0;for(const x of[d.mStart,d.mEnd])if(x)rd.push(+x);rate=d.unitRate??rate;mult=d.mult??mult}
+const total=Object.values(kg).reduce((a,b)=>a+b,0),units=rd.length>1?(Math.max(...rd)-Math.min(...rd))*mult:0,elec=units*rate,chem=Object.values(cost).reduce((a,b)=>a+b,0);
+return{D,kg,use,cost,man,units,elec,chem,total}}
+const group=k=>cfg.chem?.[k]?.group||"COMMON";
+const base=(M,k)=>group(k)==="COMMON"?M.total:M.kg[group(k)]||0;
+const perKg=(M,t)=>Object.keys(M.use).reduce((a,k)=>(group(k)==="COMMON"||group(k)===t)&&base(M,k)?a+M.cost[k]/base(M,k):a,0);
+const stat=a=>a.map(([n,v])=>`<div>${esc(n)}<b>${esc(v)}</b></div>`).join("");
+const rows=(id,head,data,empty)=>table(id,head,data.map(r=>"<tr>"+r.map((v,i)=>i?num(v):td(v)).join("")+"</tr>"),empty);
+function calc(){const M=month($("cMonth").value),t=$("cType").value,q=+$("cKg").value||0,ok=M.kg[t]>0;
+const list=ok?chems().filter(([k])=>M.use[k]&&(group(k)==="COMMON"||group(k)===t)&&base(M,k)).map(([k,c])=>{const use=M.use[k]/base(M,k)*q;return{n:c.name,use,rate:c.rate,cost:use*c.rate,g:group(k)}}):[];
+const ch=list.reduce((a,x)=>a+x.cost,0),mp=ok?M.man/M.total*q:0,el=ok?M.elec/M.total*q:0,tot=ch+mp+el;
+$("cStats").innerHTML=ok?stat([["Chemical cost",rs(ch)],["Manpower cost",rs(mp)],["Electricity cost",rs(el)],["Total cost for "+q+" kg",rs(tot)],["Cost per kg",rs(q?tot/q:0)]]):"";
+$("cNote").textContent=ok?`Average of actual data: ${M.kg[t]} kg of ${t} out of ${M.total} kg plated. Chemicals use today's rates. The same average is used for every product. Water, ETP, rent and other overheads are not included.`:"No production of this plating type in the selected month.";
+rows("cTab",["Chemical","Used for","Quantity (Kg / L)","Rate (Rs)","Cost (Rs)"],list.map(x=>[x.n,x.g==="COMMON"?"All plating":x.g,x.use.toFixed(3),x.rate,x.cost.toFixed(2)]),"No data to calculate.")}
+function report(){const M=month($("rMonth").value),tot=M.chem+M.man+M.elec;
+$("mStats").innerHTML=stat([["Plated",M.total+" kg"],["Chemical cost",rs(M.chem)],["Manpower cost",rs(M.man)],["Electricity ("+Math.round(M.units)+" units)",rs(M.elec)],["Total cost",rs(tot)],["Average per kg",rs(M.total?tot/M.total:0)]]);
+rows("mType",["Plating type","Production Kg","Chemical Rs/kg","Total Rs/kg","Total cost Rs"],Object.entries(M.kg).map(([t,k])=>{const c=perKg(M,t),a=c+(M.man+M.elec)/M.total;return[t,k,c.toFixed(2),a.toFixed(2),(a*k).toFixed(0)]}),"No production in this month.");
+rows("mChem",["Chemical","Used Kg / L","Gram or ML per kg plated","Cost Rs"],chems().filter(([k])=>M.use[k]).map(([k,c])=>[c.name,M.use[k].toFixed(3),base(M,k)?(M.use[k]*1000/base(M,k)).toFixed(3):"-",M.cost[k].toFixed(2)]),"No chemical entries.");
+rows("mDay",["Date","Production Kg","Chemical Rs","Manpower Rs","Meter start","Meter end","Remarks"],M.D.map(d=>[dmy(d.date),(d.runs||[]).reduce((a,r)=>a+ +r.qty,0),Object.entries(d.use||{}).reduce((a,[k,v])=>a+v/1000*(d.rates?.[k]??0),0).toFixed(2),d.manCost,d.mStart??"missing",d.mEnd??"missing",d.remarks||""]),"No entries.")}
+function runTable(){$("dRuns").innerHTML="<tr><th>Part size</th><th>Plating type</th><th>Product</th><th>Qty Kg</th><th></th></tr>"+runs.map((r,i)=>`<tr><td><input data-r="${i}" data-f="size" aria-label="Part size" value="${esc(r.size)}"></td><td><select data-r="${i}" data-f="type" aria-label="Plating type">${types().map(t=>`<option${t===r.type?" selected":""}>${esc(t)}</option>`).join("")}</select></td><td><select data-r="${i}" data-f="product" aria-label="Product">${["","Plain washer","Spring washer","Screw & Bolt"].map(p=>`<option${p===r.product?" selected":""}>${esc(p)}</option>`).join("")}</select></td><td><input type="number" min="0" step="0.001" data-r="${i}" data-f="qty" aria-label="Quantity Kg" value="${esc(r.qty)}" style="min-width:90px"></td><td><button type="button" data-x="${i}">Remove</button></td></tr>`).join("")}
+function loadDay(){const d=days[$("dDate").value];dayDirty=false;delArm="";$("dDel").textContent="Delete this day";$("dDel").hidden=!d||!canWrite;
+const prev=Object.values(days).filter(x=>x.date<$("dDate").value&&x.mEnd).sort((a,b)=>b.date.localeCompare(a.date))[0];
+runs=d?(d.runs||[]).map(r=>({...r})):[{size:"",type:TYPES[0],product:"",qty:""}];runTable();
+$("dMen").value=d?d.men:cfg.men;$("dMan").value=d?d.manCost:cfg.manCost;$("dS").value=d?d.mStart??"":prev?.mEnd??"";$("dE").value=d?.mEnd??"";$("dRem").value=d?.remarks||"";
+$("dChem").innerHTML=chems().map(([k,c])=>`<label>${esc(c.name)}<input type="number" min="0" step="0.001" data-c="${esc(k)}" value="${esc(d?.use?.[k]??"")}"></label>`).join("")||'<span class="mut">Add chemicals in Chemical rates first.</span>'}
+const gopts=v=>["COMMON",...types()].map(g=>`<option value="${esc(g)}"${g===v?" selected":""}>${g==="COMMON"?"All plating":esc(g)}</option>`).join("");
+function rateTable(){rateDirty=false;table("rtT",["Chemical","Used for","Rate Rs per Kg / L"],chems().map(([k,c])=>`<tr><td>${esc(c.name)}</td><td><select data-g="${esc(k)}" aria-label="Used for">${gopts(c.group)}</select></td><td><input type="number" min="0" step="0.01" data-v="${esc(k)}" aria-label="Rate" value="${esc(c.rate)}"></td></tr>`),"No chemicals yet.");$("nGroup").innerHTML=gopts("COMMON");$("gUnit").value=cfg.unitRate;$("gMult").value=cfg.mult}
+function plRender(){const latest=Object.keys(days).sort().pop();if(!monthSet&&latest){monthSet=true;$("cMonth").value=$("rMonth").value=latest.slice(0,7)}
+const v=$("cType").value;$("cType").innerHTML=types().map(t=>`<option>${esc(t)}</option>`).join("");if(v)$("cType").value=v;calc();report();if(!dayDirty)loadDay();if(!rateDirty)rateTable()}
+$("pl").addEventListener("click",ev=>{const d=ev.target.dataset;if(d.p){for(const b of document.querySelectorAll("#pl nav button")){b.classList.toggle("on",b.dataset.p===d.p);$(b.dataset.p).hidden=b.dataset.p!==d.p}}if(d.x!==undefined){runs.splice(+d.x,1);dayDirty=true;runTable()}});
+$("df").addEventListener("input",ev=>{const d=ev.target.dataset;if(ev.target.id==="dDate")return;dayDirty=true;if(d.r!==undefined)runs[+d.r][d.f]=ev.target.value});
+$("dDate").onchange=loadDay;$("dAdd").onclick=()=>{runs.push({size:"",type:TYPES[0],product:"",qty:""});dayDirty=true;runTable()};
+$("df").onsubmit=ev=>{ev.preventDefault();const date=$("dDate").value,use={},rates={},opt=i=>$(i).value===""?null:+$(i).value;
+for(const i of $("dChem").querySelectorAll("input"))if(+i.value>0){const k=i.dataset.c;use[k]=+i.value;rates[k]=days[date]?.rates?.[k]??cfg.chem[k].rate}
+const r=runs.filter(x=>+x.qty>0).map(x=>({...x,qty:+x.qty})),s=opt("dS"),e=opt("dE");
+if(!r.length&&!Object.keys(use).length)return say("Enter production or chemical use.",true);if(s!==null&&e!==null&&e<s)return say("Meter end is less than meter start.",true);
+write(async()=>{await db.doc("plating_days/"+date).set({date,runs:r,use,rates,men:+$("dMen").value,manCost:+$("dMan").value,mStart:s,mEnd:e,mult:days[date]?.mult??cfg.mult,unitRate:days[date]?.unitRate??cfg.unitRate,remarks:$("dRem").value.trim()});dayDirty=false},"Plating day saved.")};
+$("dDel").onclick=()=>{const date=$("dDate").value;if(delArm!==date){delArm=date;$("dDel").textContent="Tap again to delete "+dmy(date);return}write(async()=>{await db.doc("plating_days/"+date).delete();dayDirty=false;loadDay()},"Deleted.")};
+$("rtf").addEventListener("input",()=>rateDirty=true);
+$("rtf").onsubmit=ev=>{ev.preventDefault();const chem={};for(const i of $("rtT").querySelectorAll("[data-v]"))chem[i.dataset.v]={rate:+i.value};for(const i of $("rtT").querySelectorAll("[data-g]"))chem[i.dataset.g].group=i.value;
+const n=$("nName").value.trim();if(n){const k=n.toLowerCase().replace(/[^a-z0-9]+/g,"-");if(cfg.chem[k])return say("This chemical is already listed.",true);chem[k]={name:n,rate:+$("nRate").value,group:$("nGroup").value,order:Date.now()}}
+write(async()=>{const ref=db.doc("plating_cfg/main"),d={chem,unitRate:+$("gUnit").value,mult:+$("gMult").value};if((await ref.get()).exists)await ref.update(d);else await ref.set({...cfg,...d});rateDirty=false;$("nName").value=$("nRate").value=""},"Rates saved. New days use these rates; saved days keep their old rates.")};
+for(const i of["cType","cKg","cMonth","cProd"])$(i).addEventListener("input",calc);$("rMonth").onchange=report;
+$("plCsv").onclick=()=>{const M=month($("rMonth").value);save("SPG_plating_"+$("rMonth").value+".csv",["Date","Part size","Plating type","Product","Qty Kg","Chemical","Used ML","Rate","Cost Rs","Manpower Rs","Meter start","Meter end","Remarks"],M.D.flatMap(d=>[...(d.runs||[]).map(r=>[d.date,r.size,r.type,r.product,r.qty]),...Object.entries(d.use||{}).map(([k,v])=>[d.date,"","","","",cname(k),v,d.rates?.[k],(v/1000*d.rates?.[k]).toFixed(2)]),[d.date,"","","","","","","","",d.manCost,d.mStart,d.mEnd,d.remarks]]))};
+function plStart(){const bad=()=>say("Plating data could not be loaded. Reload the page.",true);
+db.doc("plating_cfg/main").onSnapshot(s=>{if(s.exists)cfg=s.data();plRender()},bad);
+db.collection("plating_days").limit(1000).onSnapshot(s=>{days={};for(const d of s.docs)days[d.id]=d.data();plRender()},bad)}
+$("dDate").value=$("cMonth").value=today();$("cMonth").value=$("rMonth").value=today().slice(0,7);plRender();
+render();
+async function call(c,body){const r=await fetch("api.php?c="+c,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});const j=await r.json();if(!r.ok)throw{code:j.error};return j}
+const seen={};
+function apply(c,j){const t=JSON.stringify(j);if(seen[c]===t)return;seen[c]=t;const n={};for(const[id,v]of Object.entries(j))n[id]={...v,id};if(c==="lots"){lots=n;render()}else if(c==="sw_lots"){wl=n;wRender()}else{if(c==="plating_days")days=j;else if(j.main)cfg=j.main;plRender()}}
+db={doc:p=>{const[c,id]=p.split("/"),send=async(op,data)=>apply(c,await call(c,{op,id,data}));return{get:async()=>({exists:!!(await call(c))[id]}),set:d=>send("set",d),update:d=>send("update",d),delete:()=>send("delete")}}};
+dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}};
+async function refresh(){try{for(const c of["lots","sw_lots","plating_cfg","plating_days"])apply(c,await call(c));if(/Connecting|Cannot/.test($("msg").textContent))say("Connected. All PCs see the same data.")}catch(e){say("Cannot reach the website data. Check internet and hosting setup.",true)}}
+refresh();setInterval(refresh,10000);</script>
+<script>
+/* ===== ERP interface layer: navigation, dashboard, tables, toasts, dialogs, login.
+   Reads the data kept by the main script above; it does not change how data is saved. ===== */
+(function(){
+'use strict';
+const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
+const E=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ic=(n,c="i")=>`<svg class="${c}"><use href="#i-${n}"/></svg>`;
+const kg=(n,d=1)=>Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:d,minimumFractionDigits:0});
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const root=document.documentElement;
+
+/* ---------- pages ---------- */
+const NAV=[
+ ["Overview",[["dash","Dashboard","dash"]]],
+ ["Screw & Bolt",[["prod","Production entry","factory"],["rm","RM incoming","package"],["track","Lot tracking","route"],["month","Monthly report","calendar"]]],
+ ["Spring Washer",[["wrm","RM incoming","package"],["wcoil","Coiling","coil"],["wht","Heat treatment","flame"],["wst","Surface treatment","drops"],["wtrack","Lot tracking","route"]]],
+ ["Plating",[["pcalc","Cost calculator","calc"],["pmonth","Month report","trend"],["pday","Daily entry","clip"],["prate","Chemical rates","flask"]]]];
+const SUB={dash:"Production, raw material and plating at a glance.",prod:"Book each operation against its RM lot. Forging and Heading reduce the lot's RM balance.",rm:"Record wire rod as it arrives. One lot number can hold several rod sizes.",track:"Trace a lot from RM received to production and scrap.",month:"Quantity in Kg by date for the selected month.",
+ wrm:"Record wire received for spring washers, one RM size per entry.",wcoil:"Coiling uses RM. Production Kg + scrap Kg comes off the lot balance.",wht:"Coiled washers sent to the furnace or heat treatment vendor.",wst:"Heat treated washers sent for plating or other surface finish.",wtrack:"Follow a lot through coiling, heat treatment and surface treatment.",
+ pcalc:"Estimate cost for a quantity using actual use in a month.",pmonth:"Production, chemical use and cost per kg for the month.",pday:"One record per day: production lines, chemicals, manpower and energy meter.",prate:"Chemical and electricity rates used for costing."};
+const PAGE={};NAV.forEach(([g,items],gi)=>items.forEach(([k,t,i])=>PAGE[k]={g,t,i,mod:gi===1?"goBolt":gi===2?"goSw":gi===3?"goPl":null,
+ sel:gi===1?`#bolt>nav [data-t="${k}"]`:gi===2?`#sw>nav [data-s="${k}"]`:gi===3?`#pl>nav [data-p="${k}"]`:null}));
+q("#sbNav").innerHTML=NAV.map(([g,items])=>`<div class="sb-g">${E(g)}</div>`+items.map(([k,t,i])=>`<button type="button" class="sb-i" data-go="${k}" title="${E(g==="Overview"?t:g+" · "+t)}">${ic(i)}<span>${E(t)}</span></button>`).join("")).join("");
+let cur="dash";
+function go(k){
+ if(!PAGE[k])k="dash";cur=k;const p=PAGE[k];
+ if(k==="dash"){["bolt","sw","pl"].forEach(id=>q("#"+id).hidden=true);q("#dash").hidden=false;drawDash()}
+ else{q("#dash").hidden=true;document.getElementById(p.mod).click();const b=q(p.sel);if(b)b.click()}
+ qa(".sb-i").forEach(b=>b.classList.toggle("on",b.dataset.go===k));
+ q("#crumb").innerHTML=(p.g==="Overview"?"":`<span class="g">${E(p.g)}</span>${ic("chev")}`)+`<b>${E(p.t)}</b>`;
+ q("#pgTitle").textContent=p.t;
+ q("#pgSub").textContent=SUB[k]||"";document.title=p.t+" · SPG Lot Tracking";
+ store.set("spg-page",k);try{history.replaceState(null,"","#"+k)}catch(e){}
+ root.classList.remove("drawer");window.scrollTo({top:0});
+}
+document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-go]");if(b){ev.preventDefault();go(b.dataset.go)}});
+const d=new Date();q("#pgDate span").textContent=d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+
+/* ---------- sidebar, theme, quick search ---------- */
+q("#sideBtn").onclick=()=>{if(innerWidth<1024)root.classList.toggle("drawer");else{const c=root.classList.toggle("collapsed");store.set("spg-side",c?"1":"0");setTimeout(drawDash,220)}};
+q("#scrim").onclick=()=>root.classList.remove("drawer");
+const dark=()=>root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+const themeIcon=()=>q("#themeBtn").innerHTML=ic(dark()?"sun":"moon");themeIcon();
+q("#themeBtn").onclick=()=>{root.dataset.theme=dark()?"light":"dark";store.set("spg-theme",root.dataset.theme);themeIcon();drawDash()};
+const flat=Object.entries(PAGE),qs=q("#qs"),ql=q("#qsList");let qi=0;
+function qsShow(){const v=qs.value.trim().toLowerCase(),m=flat.filter(([k,p])=>(p.g+" "+p.t).toLowerCase().includes(v)).slice(0,10);qi=Math.min(qi,m.length-1);
+ ql.innerHTML=m.map(([k,p],i)=>`<li data-go="${k}" class="${i===qi?"on":""}" role="option">${ic(p.i)}${E(p.t)}<small>${E(p.g)}</small></li>`).join("")||'<li style="pointer-events:none;color:var(--mut)">No page found</li>';ql.hidden=false}
+qs.addEventListener("focus",()=>{qi=0;qsShow()});qs.addEventListener("input",()=>{qi=0;qsShow()});
+qs.addEventListener("blur",()=>setTimeout(()=>ql.hidden=true,150));
+qs.addEventListener("keydown",ev=>{const n=ql.querySelectorAll("li[data-go]").length;if(ev.key==="ArrowDown"){qi=(qi+1)%Math.max(n,1);qsShow();ev.preventDefault()}else if(ev.key==="ArrowUp"){qi=(qi-1+n)%Math.max(n,1);qsShow();ev.preventDefault()}
+ else if(ev.key==="Enter"){const li=ql.querySelectorAll("li[data-go]")[qi];if(li){go(li.dataset.go);qs.value="";qs.blur()}}else if(ev.key==="Escape")qs.blur()});
+document.addEventListener("keydown",ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==="k"){ev.preventDefault();qs.focus()}});
+
+/* ---------- toasts (from the existing status messages) ---------- */
+const TI={ok:"check",err:"alert",warn:"warn",info:"info"};
+function toast(type,title,text){const t=document.createElement("div");t.className="toast "+type;t.setAttribute("role",type==="err"?"alert":"status");
+ t.innerHTML=`<div class="ti">${ic(TI[type])}</div><div><b></b><span></span></div><button type="button" class="x" aria-label="Close">${ic("x")}</button>`;
+ t.querySelector("b").textContent=title;t.querySelector("span").textContent=text&&text.replace(/\.$/,"")!==title?text:"";
+ const close=()=>{t.classList.add("out");setTimeout(()=>t.remove(),200)};t.querySelector(".x").onclick=close;
+ const box=q("#toasts");box.appendChild(t);while(box.children.length>4)box.firstChild.remove();setTimeout(close,type==="err"||type==="warn"?7000:3800)}
+const sync=q("#sync");let online=null,lastMsg="",lastAt=0;
+function setSync(ok){const was=online;online=ok;sync.className="pill "+(ok?"live":"off");
+ sync.querySelector(".t").textContent=ok?"Live · "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}):"Offline";
+ sync.title=ok?"Connected. All PCs see the same data.":"Cannot reach the website data.";
+ if(was===true&&!ok)toast("err","Connection lost","Cannot reach the website data. Check internet and hosting setup.");
+ if(was===false&&ok)toast("ok","Back online","Connected. All PCs see the same data.")}
+let pend=0;new MutationObserver(()=>{clearTimeout(pend);pend=setTimeout(()=>{const m=q("#msg"),txt=m.textContent.trim(),cls=m.className;if(!txt)return;
+ if(/^Connecting/.test(txt))return;
+ if(/Connected\./.test(txt)){setSync(true);return}
+ if(/Cannot reach the website data/.test(txt)){setSync(false);return}
+ const now=Date.now();if(txt===lastMsg&&now-lastAt<1500)return;lastMsg=txt;lastAt=now;
+ if(cls==="neg"){if(/Press Save again/.test(txt))toast("warn","Check the quantity",txt);else toast("err","Not saved",txt)}
+ else toast("ok",/Deleted/.test(txt)?"Deleted":"Saved",txt)},0)}).observe(q("#msg"),{childList:true,characterData:true,subtree:true,attributes:true});
+
+/* ---------- delete confirmation dialog (wraps the existing two-tap delete) ---------- */
+const dlg=q("#cfm");let pass=false,target=null;
+function describe(b){const tr=b.closest("tr"),cells=tr?[...tr.cells].slice(0,5).map(c=>c.textContent.trim()).filter(Boolean):[];
+ if(b.id==="dDel")return["Delete this plating day?","All production, chemical and meter entries for "+q("#dDate").value.split("-").reverse().join("-")+" will be removed."];
+ const a=b.dataset.a,k=b.dataset.k;
+ if(a==="dl"||k==="rm")return["Delete this RM lot?",(cells.slice(0,4).join(" · "))+". A lot can only be deleted when it has no entries."];
+ const pick=a==="dp"?[0,1,2,5,7].map(i=>tr&&tr.cells[i]?tr.cells[i].textContent.trim():"").filter(Boolean):cells.slice(0,4);return["Delete this entry?",pick.join(" · ")+(a==="dp"?". Its quantity goes back to the lot balance.":".")]}
+document.addEventListener("click",ev=>{if(pass)return;const b=ev.target.closest&&ev.target.closest('button[data-a="dp"],button[data-a="dl"],button[data-w="d"],#dDel');if(!b)return;
+ ev.preventDefault();ev.stopImmediatePropagation();target=b;const[t,p]=describe(b);q("#cfmT").textContent=t;q("#cfmP").textContent=p+" This cannot be undone.";dlg.showModal();q("#cfmNo").focus()},true);
+q("#cfmNo").onclick=()=>dlg.close();
+q("#cfmYes").onclick=()=>{dlg.close();const b=target;if(!b)return;pass=true;
+ try{const sel=b.id==="dDel"?"#dDel":b.dataset.a?`button[data-a="${b.dataset.a}"][data-id="${CSS.escape(b.dataset.id)}"][data-lot="${CSS.escape(b.dataset.lot)}"]`:`button[data-w="d"][data-k="${CSS.escape(b.dataset.k)}"][data-id="${CSS.escape(b.dataset.id)}"][data-lot="${CSS.escape(b.dataset.lot)}"]`;
+  b.click();const again=q(sel);if(again&&/Tap again/.test(again.textContent))again.click()}finally{pass=false}};
+
+/* ---------- tables: search, row count, status badges ---------- */
+const OPB={"Forging":"b-blue","Heading":"b-ind","Threading":"b-sky","Trimming":"b-slate","Heat Treatment":"b-org","Heat treatment":"b-org","Plating":"b-cyan","Coiling":"b-blue","Surface treatment":"b-cyan"};
+const badge=(td,cls)=>{const t=td.textContent;td.textContent="";const s=document.createElement("span");s.className="b "+cls;s.textContent=t;td.appendChild(s)};
+function decorate(tb){const rows=[...tb.rows];if(!rows.length)return;const head=[...rows[0].cells].map(c=>c.textContent.trim());
+ const opC=head.map((h,i)=>/^(Operation|Stage)$/.test(h)?i:-1).filter(i=>i>=0),balC=head.map((h,i)=>/Balance/.test(h)?i:-1).filter(i=>i>=0),waitC=head.map((h,i)=>/^Waiting/.test(h)?i:-1).filter(i=>i>=0);
+ let n=0;for(const r of rows.slice(1)){if(r.cells.length===1&&r.cells[0].colSpan>1)continue;n++;
+  for(const i of opC){const c=r.cells[i];if(c&&OPB[c.textContent.trim()])badge(c,OPB[c.textContent.trim()])}
+  for(const i of balC){const c=r.cells[i];if(c&&c.textContent.trim()!==""&&c.textContent.trim()!=="-"){const v=parseFloat(c.textContent);badge(c,v<-0.0005?"b-err":v<=0.0005?"b-slate":"b-ok")}}
+  for(const i of waitC){const c=r.cells[i];if(c){const v=parseFloat(c.textContent);badge(c,v<-0.0005?"b-err":v>0.0005?"b-warn":"b-slate")}}}
+ const card=tb.closest(".tcard"),h3=card&&card.querySelector(".ch h3");
+ if(h3){let c=h3.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";h3.appendChild(c)}c.textContent=n}
+ filter(tb)}
+function filter(tb){const inp=q(`.tsearch input[data-for="${CSS.escape(tb.id)}"]`);if(!inp)return;const v=inp.value.trim().toLowerCase(),rows=[...tb.rows].slice(1);
+ const old=tb.querySelector("tr.nores");if(old)old.remove();let shown=0,real=0;
+ for(const r of rows){if(r.cells.length===1&&r.cells[0].colSpan>1){r.hidden=false;continue}real++;const ok=!v||r.textContent.toLowerCase().includes(v);r.hidden=!ok;if(ok)shown++}
+ if(v&&real&&!shown){const tr=document.createElement("tr");tr.className="nores";const td=document.createElement("td");td.colSpan=tb.rows[0].cells.length;td.textContent="No rows match “"+inp.value.trim()+"”.";tr.appendChild(td);(tb.tBodies[0]||tb).appendChild(tr)}}
+qa(".tsearch input").forEach(i=>i.addEventListener("input",()=>filter(document.getElementById(i.dataset.for))));
+qa("main table").forEach(tb=>{if(["dRuns","rtT","recent"].includes(tb.id))return;decorate(tb);new MutationObserver(()=>decorate(tb)).observe(tb,{childList:true})});
+
+/* ---------- dashboard ---------- */
+const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+const ym=s=>s.slice(0,7),addM=(m,k)=>{const[y,mo]=m.split("-").map(Number),t=new Date(y,mo-1+k,1);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")};
+const iso=t=>{const x=new Date(t);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const mName=m=>{const[y,mo]=m.split("-").map(Number);return new Date(y,mo-1,1).toLocaleDateString("en-IN",{month:"short"})};
+let range=30;
+function data(){
+ const T=today(),M=ym(T),PM=addM(M,-1),A=all(),P=A.filter(e=>uses(e.op)),sum=(a,k="kg")=>a.reduce((t,e)=>t+(+e[k]||0),0);
+ const L=Object.values(lots).map(l=>({l,t:totals(l)})),WL=Object.values(wl),WA=WL.flatMap(l=>wE(l)),coil=WA.filter(e=>e.stage==="coil");
+ let pm={total:0,kg:{},chem:0,man:0,elec:0};try{pm=month(M)}catch(e){}
+ return{T,M,PM,A,P,L,WL,WA,coil,pm,sum}}
+function kpi(icon,cls,label,val,unit,foot){return`<div class="card kpi"><div class="kh"><span>${E(label)}</span><span class="kic ${cls}">${ic(icon)}</span></div><div class="kv">${val}<small>${E(unit)}</small></div><div class="kf">${foot}</div></div>`}
+function trend(a,b,lbl){if(!b)return`<span class="tr fl">—</span> no data for ${E(lbl)}`;const p=(a-b)/b*100,up=p>=0;return`<span class="tr ${Math.abs(p)<0.5?"fl":up?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(p).toFixed(1)}%</span> vs ${E(lbl)}`}
+function drawDash(){if(cur!=="dash"||q("#dash").hidden)return;let D;try{D=data()}catch(e){return}
+ const{T,M,PM,P,L,WL,coil,pm,sum}=D,tP=P.filter(e=>e.date===T),mP=P.filter(e=>String(e.date).startsWith(M)),pP=P.filter(e=>String(e.date).startsWith(PM));
+ const mKg=sum(mP),mSc=sum(mP,"scrap"),rate=mKg?mSc/mKg*100:0,stock=L.reduce((t,x)=>t+Math.max(0,x.t.bal),0),act=L.filter(x=>x.t.bal>0.0005).length;
+ const swM=sum(coil.filter(e=>String(e.date).startsWith(M))),swB=WL.reduce((t,l)=>{const c=wcalc(l);return t+Math.max(0,l.kg-c.coil-c.scrap)},0);
+ const plC=pm.total?(pm.chem+pm.man+pm.elec)/pm.total:0,todayAll=D.A.filter(e=>e.date===T).length;
+ q("#kpis").innerHTML=[
+  kpi("factory","","Production today",kg(sum(tP)),"kg",`${todayAll} entr${todayAll===1?"y":"ies"} today · Forging + Heading`),
+  kpi("trend","v","Production this month",kg(mKg,0),"kg",trend(mKg,sum(pP),mName(PM))),
+  kpi("ware","g","RM in stock",kg(stock,0),"kg",`<span class="tr ${act?"up":"fl"}">${act} lots</span> with balance`),
+  kpi("gauge",rate>3?"r":rate>1.5?"a":"g","Scrap rate this month",rate.toFixed(2),"%",`${kg(mSc,2)} kg scrap on ${kg(mKg,0)} kg`),
+  kpi("washer","s","Spring washer coiled",kg(swM,0),"kg",`${kg(swB,0)} kg RM balance this line`),
+  kpi("beaker","a","Plated this month",kg(pm.total,0),"kg",pm.total?`Rs ${plC.toFixed(2)} average cost per kg`:"No plating days this month")].join("");
+ drawBar(D);drawDonut(mP);drawRings(L);drawPl(pm);drawRecent(D.A)}
+function drawBar(D){const box=q("#figBar"),W=box.clientWidth||600,H=box.clientHeight||300,l=46,r=8,t=10,b=28,iw=W-l-r,ih=H-t-b;
+ const days=[];for(let i=range-1;i>=0;i--)days.push(iso(Date.now()-i*864e5));
+ const bm={},sm={};for(const e of D.P)bm[e.date]=(bm[e.date]||0)+(+e.kg||0);for(const e of D.coil)sm[e.date]=(sm[e.date]||0)+(+e.kg||0);
+ const v=days.map(d=>[bm[d]||0,sm[d]||0]),mx=Math.max(...v.flat(),0);
+ if(!mx){box.innerHTML=`<div class="empty">${ic("activity")}No production booked in the last ${range} days.</div>`;return}
+ const st=Math.pow(10,Math.floor(Math.log10(mx/4))),step=[1,2,2.5,5,10].map(k=>k*st).find(s=>s*4>=mx)||st*10,top=step*4;
+ const bw=iw/range,gw=Math.max(2,Math.min(14,bw*.36)),y=val=>t+ih-val/top*ih,lab=Math.ceil(range/(W<520?5:9));
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily production chart">`;
+ for(let k=0;k<=4;k++){const yy=y(step*k);s+=`<line x1="${l}" x2="${W-r}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)" ${k?'stroke-dasharray="3 4"':""}/><text x="${l-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mut);font-size:11px">${kg(step*k,0)}</text>`}
+ days.forEach((d,i)=>{const cx=l+bw*i+bw/2,[a,c]=v[i];
+  if(a)s+=`<rect x="${cx-gw-1}" y="${y(a)}" width="${gw}" height="${t+ih-y(a)}" rx="${Math.min(3,gw/2)}" fill="#2563EB"/>`;
+  if(c)s+=`<rect x="${cx+1}" y="${y(c)}" width="${gw}" height="${t+ih-y(c)}" rx="${Math.min(3,gw/2)}" fill="#38BDF8"/>`;
+  if((range-1-i)%lab===0)s+=`<text x="${cx}" y="${H-8}" text-anchor="middle" style="fill:var(--mut);font-size:11px">${E(new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short"}))}</text>`});
+ s+=`<rect id="hov" x="0" y="${t}" width="${bw}" height="${ih}" rx="4" style="fill:var(--pri);opacity:0"/></svg><div class="tip" style="opacity:0"></div>`;box.innerHTML=s;
+ const svg=box.querySelector("svg"),tip=box.querySelector(".tip"),hv=box.querySelector("#hov");
+ svg.addEventListener("mousemove",ev=>{const rc=svg.getBoundingClientRect(),x=(ev.clientX-rc.left)*W/rc.width,i=Math.floor((x-l)/bw);if(i<0||i>=range){tip.style.opacity=0;hv.style.opacity=0;return}
+  hv.setAttribute("x",l+bw*i);hv.style.opacity=.08;const[a,c]=v[i];
+  tip.innerHTML=`<b>${E(new Date(days[i]).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}))}</b><div><i style="background:#2563EB"></i>Screw &amp; bolt: ${kg(a,2)} kg</div><div><i style="background:#38BDF8"></i>Spring washer: ${kg(c,2)} kg</div>`;
+  tip.style.left=Math.max(90,Math.min(rc.width-90,(l+bw*i+bw/2)*rc.width/W))+"px";tip.style.top=Math.max(60,y(Math.max(a,c))*rc.height/H)+"px";tip.style.opacity=1});
+ svg.addEventListener("mouseleave",()=>{tip.style.opacity=0;hv.style.opacity=0})}
+const OPS=[["Forging","#2563EB"],["Heading","#6366F1"],["Threading","#0EA5E9"],["Trimming","#94A3B8"],["Heat Treatment","#F97316"],["Plating","#06B6D4"]];
+function drawDonut(){const M=ym(today()),A=all().filter(e=>String(e.date).startsWith(M)),by={};for(const e of A)by[e.op]=(by[e.op]||0)+(+e.kg||0);
+ const seg=OPS.map(([o,c])=>[o,c,by[o]||0]).filter(x=>x[2]>0),tot=seg.reduce((t,x)=>t+x[2],0),box=q("#figDonut");
+ if(!tot){box.innerHTML=`<div class="empty">${ic("layers")}No production entries this month yet.</div>`;return}
+ const R=60,C=2*Math.PI*R;let off=0,s=`<svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${R}" fill="none" style="stroke:var(--th)" stroke-width="20"/>`;
+ for(const[o,c,v]of seg){const len=v/tot*C;s+=`<circle cx="85" cy="85" r="${R}" fill="none" stroke="${c}" stroke-width="20" stroke-dasharray="${Math.max(0,len-2)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 85 85)"><title>${E(o)}: ${kg(v,2)} kg</title></circle>`;off+=len}
+ s+=`<text x="85" y="82" text-anchor="middle" style="fill:var(--tx);font-size:22px;font-weight:700">${kg(tot,0)}</text><text x="85" y="102" text-anchor="middle" style="fill:var(--mut);font-size:12px">kg this month</text></svg>`;
+ box.innerHTML=`<div class="donut">${s}<div class="dl">${seg.map(([o,c,v])=>`<div><i style="background:${c}"></i>${E(o)}<b>${kg(v,0)}</b><small>${(v/tot*100).toFixed(0)}%</small></div>`).join("")}</div></div>`}
+function drawRings(L){const box=q("#rings"),a=L.filter(x=>x.l.kg>0&&x.t.bal>0.0005).map(x=>({...x,p:Math.min(100,Math.max(0,(x.t.made+x.t.scrap)/x.l.kg*100))})).sort((x,y)=>y.p-x.p).slice(0,8);
+ if(!a.length){box.innerHTML=`<div class="empty" style="grid-column:1/-1">${ic("package")}No RM lots with stock. Add RM in Screw &amp; Bolt · RM incoming.</div>`;return}
+ const R=34,C=2*Math.PI*R;box.innerHTML=a.map(x=>{const col=x.p>=90?"#EF4444":x.p>=75?"#F59E0B":"#2563EB";
+  return`<div class="ring" data-lot="${E(x.l.id)}" role="button" tabindex="0" title="Open lot tracking"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${R}" fill="none" style="stroke:var(--th)" stroke-width="8"/><circle cx="42" cy="42" r="${R}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${x.p/100*C} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" style="fill:var(--tx);font-size:15px;font-weight:700">${x.p.toFixed(0)}%</text></svg><b>${E(label(x.l))}</b><small>${kg(x.t.bal,0)} kg left of ${kg(x.l.kg,0)}</small></div>`}).join("")}
+q("#rings").addEventListener("click",ev=>{const r=ev.target.closest(".ring");if(!r)return;go("track");const s=q("#tLot");s.value=r.dataset.lot;s.dispatchEvent(new Event("change"))});
+q("#rings").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.classList.contains("ring"))ev.target.click()});
+function drawPl(pm){const box=q("#plBars"),e=Object.entries(pm.kg||{}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
+ if(!e.length){box.innerHTML=`<div class="empty">${ic("beaker")}No plating days saved this month.</div>`;return}
+ const cost=pm.total?(pm.chem+pm.man+pm.elec):0;
+ box.innerHTML=e.map(([t,v])=>`<div class="hb"><span title="${E(t)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(t)}</span><div class="tk"><i style="width:${v/mx*100}%"></i></div><b>${kg(v,0)} kg</b></div>`).join("")+
+ `<div class="kf" style="display:flex;justify-content:space-between;border-top:1px solid var(--bd);margin-top:14px;padding-top:12px;font-size:13px;color:var(--mut)"><span>Total <b style="color:var(--tx)">${kg(pm.total,0)} kg</b></span><span>Cost <b style="color:var(--tx)">Rs ${kg(cost,0)}</b></span></div>`}
+function drawRecent(A){const r=A.slice(0,8),head=["Date","Lot No.","Size","Part Number","Operation","Machine","Kg","Scrap %"];
+ q("#recent").innerHTML="<tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr>"+(r.map(e=>`<tr><td>${E(String(e.date).split("-").reverse().join("-"))}</td><td>${E(e.lot)}</td><td>${E(e.size)}</td><td>${E(e.part)}</td><td><span class="b ${OPB[e.op]||"b-slate"}">${E(e.op)}</span></td><td>${E(e.machine)}</td><td class="n">${kg(e.kg,3)}</td><td class="n">${e.kg>0?(100*(e.scrap||0)/e.kg).toFixed(2)+"%":""}</td></tr>`).join("")||`<tr><td colspan="8" class="mut">No production yet. Add an RM lot first, then save production.</td></tr>`)}
+q("#rng").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;range=+b.dataset.d;qa("#rng button").forEach(x=>x.classList.toggle("on",x===b));drawBar(data())});
+let raf=0;const later=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(drawDash)};
+new ResizeObserver(later).observe(q("#figBar"));
+for(const n of["render","wRender","plRender"]){const o=window[n];if(typeof o==="function")window[n]=function(){const r=o.apply(this,arguments);later();return r}}
+const oApply=window.apply;if(typeof oApply==="function")window.apply=function(){const r=oApply.apply(this,arguments);if(online!==true)setSync(true);else sync.querySelector(".t").textContent="Live · "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});return r};
+
+/* ---------- login page ---------- */
+/* Shown when the server answers "not signed in" (HTTP 401), or open index.html#login to preview it.
+   It posts {username,password} to LOGIN_URL; change this to your server's sign-in address. */
+const LOGIN_URL="api.php?c=login";
+const lv=q("#loginView"),showLogin=()=>{lv.hidden=false;setTimeout(()=>q("#lgUser").focus(),50)};
+document.addEventListener("spg-login",showLogin);if(window.__spgLogin)showLogin();
+const oFetch=(...a)=>fetch(...a);
+q("#lgEye").onclick=()=>{const p=q("#lgPass");p.type=p.type==="password"?"text":"password"};
+q("#loginForm").addEventListener("submit",async ev=>{ev.preventDefault();ev.stopImmediatePropagation();const er=q("#lgErr"),bt=q("#lgGo");er.hidden=true;bt.disabled=true;
+ try{const r=await oFetch(LOGIN_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:q("#lgUser").value.trim(),password:q("#lgPass").value})});
+  if(r.ok){lv.hidden=true;q("#lgPass").value="";toast("ok","Signed in","Welcome to SPG Lot Tracking.");if(location.hash==="#login")go(store.get("spg-page")||"dash");if(typeof refresh==="function")refresh()}
+  else{er.textContent=r.status===404?"Sign-in is not set up on this server yet.":"Wrong username or password.";er.hidden=false}}
+ catch(e){er.textContent="Cannot reach the server. Check the internet connection.";er.hidden=false}
+ finally{bt.disabled=false}},true);
+
+/* ---------- start ---------- */
+const h=location.hash.slice(1);
+if(h==="login"){showLogin();go(store.get("spg-page")||"dash")}else go(PAGE[h]?h:store.get("spg-page")||"dash");
+addEventListener("resize",()=>{if(innerWidth>=1024)root.classList.remove("drawer")});
+addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k==="login")showLogin();else if(PAGE[k]&&k!==cur)go(k)});
+})();
+</script>
+</body></html>
