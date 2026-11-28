@@ -2,31 +2,44 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>SPG Lot Tracking</title>
 <script>try{var t=localStorage.getItem("spg-theme");if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem("spg-side")==="1")document.documentElement.classList.add("collapsed")}catch(e){}</script>
-<script>(function(){var f=window.fetch;if(!f)return;window.fetch=function(u){return f.apply(this,arguments).then(function(r){if(r.status===401&&String(u).indexOf("c=login")<0){window.__spgLogin=1;document.dispatchEvent(new Event("spg-login"))}return r})}})()</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script>
-/* PREVIEW ONLY: answers api.php from sample data in this browser tab. Nothing is saved to a server. */
 (function(){
- var T=new Date();function d(n){var x=new Date(T-n*864e5);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)}
- var seed=7;function r(){seed=(seed*16807)%2147483647;return seed/2147483647}
- var ops=["Forging","Heading","Heading","Threading","Trimming","Heat Treatment"],mc=["Header-1","Header-3","Roller-2"];
- var parts=[["M12x30","11347796061","FL SCR M12X30 TS17130-10.9 SS8457S1-BL-C"],["M8X20","11323908208","HEX SCREW M8X20 TS17100-8.8-SS9400"],["M6X25","11406706259","CR PAN HD SCREW M6X25 IS7483 SS8451S2-Y"],["M10X25","11381110259","SL CSK SCR M10X25 IS1365 4.8 SS8451S2-Y"]];
- var lots={},L=[["26P01","SAE1018 8.2mm",2400,"Rajratan"],["26P02","10B21 10.5mm",1800,"JSW"],["26P03","SAE1010 6.3mm",1500,"Usha Martin"],["26P04","10B21 12.4mm",2200,"Rajratan"],["26P05","SAE1018 5.2mm",900,"JSW"]];
- L.forEach(function(l,i){var e={};if(i<4)for(var n=0;n<45;n++)if(r()<.55){var p=parts[i%4];e["e"+i+"_"+n]={date:d(n),size:p[0],part:p[1],desc:p[2],op:ops[Math.floor(r()*6)],machine:mc[Math.floor(r()*3)],kg:Math.round((15+r()*45)*1000)/1000,scrap:Math.round((.1+r()*1.4)*1000)/1000,pcs:24}}
-  lots[l[0]+"~"+l[1].toUpperCase().replace(/[^A-Z0-9_.-]/g,"-")]={lot:l[0],date:d(50-i*5),supplier:l[3],size:l[1],kg:l[2],entries:e}});
- var sw={"W01~2.5X1.6":{lot:"W01",date:d(26),supplier:"Bansal Wire",size:"2.5x1.6",kg:800,entries:{}}};
- for(var n=0;n<30;n+=2)sw["W01~2.5X1.6"].entries["c"+n]={date:d(n),stage:"coil",wsize:"M6",wire:"2.5x1.6 mm",kg:Math.round((10+r()*20)*1000)/1000,scrap:.4};
- sw["W01~2.5X1.6"].entries.h1={date:d(3),stage:"ht",wsize:"M6",wire:"2.5x1.6 mm",kg:120,party:"In-house furnace",ref:"HT-118"};
- var days={},ty=["ALK ZN TR BLACK","ZN TR YELLOW","ALK ZN TR SILVER"];
- for(var k=0;k<24;k+=3)days[d(k)]={date:d(k),runs:[{size:"M8",type:ty[k%3],product:"Screw & Bolt",qty:200+Math.round(r()*300)}],use:{},rates:{},men:2,manCost:1290,mStart:1000+k*12,mEnd:1012+k*12,mult:40,unitRate:10.47,remarks:""};
- var db={lots:lots,sw_lots:sw,plating_cfg:{main:{chem:{},mult:40,unitRate:10.47,manCost:1290,men:2}},plating_days:days};
- function merge(a,b){for(var x in b){var v=b[x];if(v===null)delete a[x];else if(v&&typeof v==="object"&&!Array.isArray(v)&&a[x]&&typeof a[x]==="object")merge(a[x],v);else a[x]=v}}
- var real=window.fetch;
- window.fetch=function(u,o){var s=String(u);if(s.indexOf("api.php")<0)return real.apply(this,arguments);
-  var c=(s.split("c=")[1]||"").split("&")[0];
-  if(c==="login")return Promise.resolve(new Response('{"error":"preview"}',{status:404,headers:{"Content-Type":"application/json"}}));
-  if(!db[c])return Promise.resolve(new Response('{"error":"unknown"}',{status:400}));
-  if(o&&o.method==="POST"){var b=JSON.parse(o.body);if(b.op==="set")db[c][b.id]=b.data;else if(b.op==="update"){db[c][b.id]=db[c][b.id]||{};merge(db[c][b.id],b.data)}else if(b.op==="delete")delete db[c][b.id]}
-  return new Promise(function(res){setTimeout(function(){res(new Response(JSON.stringify(db[c]),{status:200,headers:{"Content-Type":"application/json"}}))},120)})};
+ const cfg=window.SPG_CONFIG||{};
+ const ready=window.supabase&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url||'')&&cfg.key&& !cfg.key.includes('YOUR-') && cfg.key.startsWith('sb_publishable_');
+ const client=ready?window.supabase.createClient(cfg.url,cfg.key):null;
+ const real=window.fetch.bind(window);
+ function res(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})}
+ function locked(){window.__spgLogin=1;document.dispatchEvent(new Event('spg-login'));return res({error:'Sign in required'},401)}
+ window.fetch=async function(u,o){
+   if(typeof u!=='string'||!u.startsWith('api.php?c='))return real(u,o);
+   const c=new URL(u,location.href).searchParams.get('c');
+   if(!client)return res({error:'Supabase is not configured. Check config.js.'},503);
+   try{
+     if(c==='login'){
+       const b=JSON.parse(o.body);
+       const {error}=await client.auth.signInWithPassword({email:b.username,password:b.password});
+       if(error)return res({error:error.message},400);
+       window.__spgLogin=0;return res({ok:true});
+     }
+     const {data:{session},error:authErr}=await client.auth.getSession();
+     if(authErr||!session)return locked();
+     if(!['lots','sw_lots','plating_cfg','plating_days'].includes(c))return res({error:'Unknown collection'},400);
+     if(o&&o.method==='POST'){
+       const b=JSON.parse(o.body);
+       const {error}=await client.rpc('spg_write',{p_collection:c,p_id:b.id,p_op:b.op,p_data:b.data??null});
+       if(error)return res({error:error.message},400);
+     }
+     const {data,error}=await client.rpc('spg_read',{p_collection:c});
+     if(error){if(error.code==='PGRST301'||error.code==='42501')return locked();return res({error:error.message},400)}
+     window.__spgLogin=0;
+     const lv=document.getElementById('loginView');if(lv)lv.hidden=true;
+     return res(data||{});
+   }catch(e){return res({error:e.message||'Network error'},503)}
+ };
+ window.spgLogout=async function(){if(client){const {error}=await client.auth.signOut({scope:'local'});if(error){alert('Could not sign out. Please try again.');return}}location.reload()};
+ if(client)client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){location.reload()}});
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -324,7 +337,7 @@ dialog[open]{animation:tin .2s ease}
 </svg>
 
 <!-- login (shown when the server asks for sign-in, or at #login) -->
-<div class="login" id="loginView" hidden>
+<div class="login" id="loginView">
  <div class="lg-l">
   <div style="display:flex;align-items:center;gap:12px;position:relative;z-index:1"><div class="logo"><svg class="i"><use href="#i-bolt"/></svg></div><div class="sb-name"><b>SPG Auto Components</b><span>Pvt. Ltd.</span></div></div>
   <div style="position:relative;z-index:1"><h2>Production and lot traceability, in one place.</h2><p>Screw &amp; bolt, spring washer and plating records for every RM lot, shared live across the plant.</p>
@@ -334,7 +347,7 @@ dialog[open]{animation:tin .2s ease}
  <div class="lg-r"><div class="card lg-card">
   <h1>Sign in</h1><p>Welcome back. Enter your details to continue.</p>
   <form id="loginForm" autocomplete="on">
-   <label><span class="lt">Username</span><input id="lgUser" name="username" autocomplete="username" required></label>
+   <label><span class="lt">Email address</span><input id="lgUser" name="username" type="email" autocomplete="username" required></label>
    <label><span class="lt">Password</span><span class="pw"><input id="lgPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="lgEye" aria-label="Show password"><svg class="i"><use href="#i-eye"/></svg></button></span></label>
    <div class="lg-err" id="lgErr" hidden></div>
    <button class="main" id="lgGo"><svg class="i"><use href="#i-lock"/></svg>Sign in</button>
@@ -357,12 +370,12 @@ dialog[open]{animation:tin .2s ease}
  <div class="qs"><svg class="i"><use href="#i-search"/></svg><input id="qs" placeholder="Go to page…" autocomplete="off" aria-label="Go to page"><kbd>Ctrl K</kbd><ul id="qsList" hidden role="listbox"></ul></div>
  <span class="pill" id="sync"><i></i><span class="t">Connecting…</span></span>
  <button class="ibtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light / dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
- <div class="who"><div class="ava">SPG</div><div><b>SPG Auto Components</b><br><small>Production</small></div></div>
+ <button type="button" id="logoutBtn" title="Sign out" aria-label="Sign out" onclick="spgLogout()">Sign out</button><div class="who"><div class="ava">SPG</div><div><b>SPG Auto Components</b><br><small>Production</small></div></div>
 </header>
 <div class="legacy"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
 <div id="msg" role="status">Connecting to shared data…</div>
 <main>
-<div class="demo">Preview with sample data. Entries you add are kept only until you reload this page; the live site will save to your server.</div>
+
 <div class="ph"><div><h1 id="pgTitle">Dashboard</h1><p id="pgSub"></p></div><div class="date" id="pgDate"><svg class="i"><use href="#i-calendar"/></svg><span></span></div></div>
 
 <section id="dash" hidden>
@@ -885,7 +898,7 @@ q("#lgEye").onclick=()=>{const p=q("#lgPass");p.type=p.type==="password"?"text":
 q("#loginForm").addEventListener("submit",async ev=>{ev.preventDefault();ev.stopImmediatePropagation();const er=q("#lgErr"),bt=q("#lgGo");er.hidden=true;bt.disabled=true;
  try{const r=await oFetch(LOGIN_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:q("#lgUser").value.trim(),password:q("#lgPass").value})});
   if(r.ok){lv.hidden=true;q("#lgPass").value="";toast("ok","Signed in","Welcome to SPG Lot Tracking.");if(location.hash==="#login")go(store.get("spg-page")||"dash");if(typeof refresh==="function")refresh()}
-  else{er.textContent=r.status===404?"Sign-in is not set up on this server yet.":"Wrong username or password.";er.hidden=false}}
+  else{const j=await r.json().catch(()=>({}));er.textContent=r.status===503?(j.error||"Cannot reach Supabase."):"Wrong email or password, or account not confirmed.";er.hidden=false}}
  catch(e){er.textContent="Cannot reach the server. Check the internet connection.";er.hidden=false}
  finally{bt.disabled=false}},true);
 
