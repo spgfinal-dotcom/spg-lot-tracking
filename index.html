@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><style>body{margin:0}[hidden]{display:none!important}</style>
 <title>SPG Lot Tracking</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <style>
 /* Layout: shop-floor register. Title block, four tabs, form above ruled table */
 :root{--bg:#f3f5f7;--card:#fff;--fg:#17212b;--mut:#586674;--line:#c9d1da;--accent:#1f4e78;--on:#fff;--entry:#fff6d6;--bad:#a92222;--good:#1d6b45}
@@ -25,8 +27,14 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:n
 .stats div{background:var(--card);border:1px solid var(--line);padding:10px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 #msg{min-height:22px;margin:8px 0;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px}
+/* Simple sign-in in the original register style. */
+#spgLogin{max-width:440px;margin:8vh auto}#spgLogin h2{margin:0 0 12px}#spgLogin form{grid-template-columns:1fr}#loginError{white-space:pre-wrap;color:var(--bad);font-weight:600}#spgSession{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0}#spgSession small{overflow-wrap:anywhere}
 </style></head><body>
+<div id="spgLogin"><header><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><div>Production and raw material lot tracking</div></div></header>
+<h2>Sign in</h2><form id="loginForm"><label>Email address<input id="loginEmail" type="email" autocomplete="username" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><div id="loginError" role="alert" hidden></div><button id="loginButton" class="main" type="submit">Sign in</button></form><small>Authorised users only</small></div>
+<div id="spgApp" hidden>
 <header><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><div>Production and raw material lot tracking</div></div><small>IATF 16949 : 2016<br>Doc No. SPG/PR/01</small></header>
+<div id="spgSession"><small id="sessionEmail"></small><button type="button" id="logoutButton">Sign out</button></div>
 <div class="bar" style="margin:12px 0 0"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
 <div id="msg" role="status">Connecting to shared data…</div>
 <div id="bolt">
@@ -133,6 +141,7 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:n
 <label>Electricity rate per unit (Rs)<input id="gUnit" type="number" step="0.01" min="0"></label><label>Meter multiplying factor<input id="gMult" type="number" min="1" step="1"></label>
 <div class="wide bar"><button class="main">Save rates</button></div></form></section>
 </div>
+</div><!-- spgApp -->
 <script>
 const PARTS=[["4.2X19", "11492898025", "CSK HD TAPPING SCR 4.2 X 19 (SS 304)"], ["4X4.8", "11480504056", "HAMMER DRIVE SCR 4X4.8 IS7519-SS8451S2-Y"], ["4X6.4", "11480504064", "HAMMER DRIVE SCR 4X6.4 IS7519 SS8451-8C"], ["B3.5X13", "918010501001", "B3.5X13-CL5.8-ZN 12 C4"], ["M10X20", "11381610201", "SL CSK SCR M10X20 IS1365-4.8 SS8451S2-Y"], ["M10X25", "11381110259", "SL CSK SCR M10X25 IS1365 4.8 SS8451S2-Y"], ["M10X25", "11461596039", "BUTTON HDSCR M10X25 ISO7380 8.8 SS8451S2-B"], ["M10X30", "11073810304", "BOLT M10X1.25X30 TS17130 10.9SS8451S2-YH"], ["M10X40", "11077596455", "FL BOLT M10X40 TS17130-8.8SS8457S1-BL-B"], ["M10X45", "11347796168", "FL SCR M10X45 TS17130-10.9 SS8457S1-BL-C"], ["M10X90", "11073796093", "H/FL BOLT M10X90TS 17130 10.9 SS8451S2- YH"], ["M12X30", "11347796061", "FL SCR M12X30 TS17130-10.9 SS8457S1-BL-C"], ["M12X35", "11347696121", "FL SCR M12X1.5X35TS17130 8.8SS8457S1-S-C"], ["M12X35", "11347796079", "FL SCR M12X35 TS17130-10.9 SS8457S1-BL-C"], ["M12X40", "11343596229", "HEX FL SCR M12X40 TS17130-8.8 SS8451S2-B"], ["M12X45", "11324512456", "HEX SCREW M12X45 TS17100-8.8-SS8451S2-Y"], ["M12X45", "11347596363", "HEX FL SCR M12X45 TS17130 8.8 SS8457S1-S-C"], ["M12X45", "11347796001", "FL SCR M12X45 TS17130 10.9 SS8457S1-BL-B"], ["M12X80", "11073712809", "H/FL BOLT M12X80TS17130 10.9 SS8451S2-YH"], ["M12X80", "11077512642", "FL BOLT M12X80 TS17130-8.8SS8457S1-S-B"], ["M12X90", "11073512656", "HEX FL BOLT M12X90 TS17130-8.8SS8451S2-Y"], ["M2.5X12", "11406725121", "CR PAN HD SCR M2.5X12 IS7483 HSS8451S2-Y"], ["M2X14", "11405698279", "CR PAN HD SCREW M2X14 IS7483 SS8451-8C"], ["M3X12", "11384303121", "RSD CSK SCREW M3X12 IS8911 4.8 SS8451-8C"], ["M3X12", "11406703128", "CR PAN HD SCR M3X12 IS7483 SS8451S2-Y"], ["M3X20", "11406703209", "CR PAN HD SCREW M3X20 IS7483 SS8451S2-Y"], ["M3X30", "11385903300", "CR CSK SCREW M3X30 IS7485 SS8451S2-Y"], ["M3X30", "11405603308", "CR PAN HD SCREW M3X30 IS7483 SS8451S2-Y"], ["M3X35", "11406703357", "CR PAN HD SCREW M3X35 IS7483 SS8451S2-Y"], ["M4X12", "11406704124", "CR PAN HD SCREW M4X12 IS7483 SS8451S2-Y"], ["M4X12", "11407396245", "CR PAN HD SCR M4X12 IS7483 SS8457S1-BL-B"], ["M4X16", "11406796096", "CR PAN HD SCR M4X16 IS7483 SS8451S2-B"], ["M4X17", "11407396253", "CR PAN HD SCR M4X17 IS7483 SS8457S1-BL-B"], ["M4X20", "11407804203", "CR PAN HD SCREW M4X20 TS17070-SS8451S2-Y"], ["M5X10", "11415496097", "CAP SCR M5X10 IS2269 12.9 SS8457S1-BL-B"], ["M5X12", "11387196074", "CR CSK SCR M5X12 IS7485 SS8457S1-BL-B"], ["M5X12", "11407396270", "CR PAN HD SCR M5X12 IS7483 SS8457S1-BL-B"], ["M5X16", "11385805162", "RD CSKSCR M5X16-4.8-H-JISB1111SS8451S2-Y"], ["M5X20", "11385605201", "CR CSK SCREW M5X20 IS7485  SS8451-8C"], ["M5X20", "11386005208", "CR CSK SCREW M5X20 IS7485 SS8451S2-Y"], ["M5X20", "11406705201", "CR PAN HD SCREW M5X20 IS7483-SS8451S2-Y"], ["M5X25", "11406805257", "CR PAN HD SCREW M5X25 IS7483 SS8451S2-B"], ["M5X30", "11406705309", "CR PAN HD SCREW M5X30 IS7483 SS8451S2-Y"], ["M5X35", "11406705350", "CR PAN HD SCREW M5X35 IS7483 SS8451S2-Y"], ["M6X10", "11406706101", "CR PAN HD SCREW M6X10 IS7483 SS8451S2-Y"], ["M6X12", "11405698341", "CR PAN HD SCR M6X12 IS7483 A2-50ST.STEEL"], ["M6X14", "11381206141", "SL CSK SCREW M6X14-IS1365-4.8-SS8451S2-Y"], ["M6X14", "11406706143", "CR PAN HD SCREW M6X14 IS7483 SS8451S2-Y"], ["M6X16", "11385806169", "RD CSKSCR M6X16-4.8-H-JISB1111SS8451S2-Y"], ["M6X20", "11381206205", "SL CSK SCREW M6X20-IS1365-4.8-SS8451S2-Y"], ["M6X20", "11385896028", "RD CSKSCR M6X20-4.8-H-JISB1111SS8451S2-S"], ["M6X20", "11387196040", "CR CSK SCREW M6X20 IS7485 SS8457S1-BL-B"], ["M6X20", "11388596041", "CSK SCR M6X20 IS6761 12.9SS8457S1-BL-B"], ["M6X20", "11407396296", "CR PAN HD SCR M6X20 IS7483 SS8457S1-BL-B"], ["M6X25", "11343706253", "HEX FL SCR M6X25 TS17130 10.9SS8451S2-YH"], ["M6X25", "11405606251", "CR PAN HD SCREW M6X25 IS7483 SS8451-8C"], ["M6X25", "11406706259", "CR PAN HD SCREW M6X25 IS7483 SS8451S2-Y"], ["M6X30", "11388596033", "CSK SCR M6X30 IS6761 12.9 SS8457S1-BL-B"], ["M6X30", "11406706305", "CR PAN HD SCREW M6X30 IS7483 SS8451S2-Y"], ["M6X30", "11407396377", "CR PAN HD SCREW M6X30 IS7483 SS8457S1-BL-B"], ["M6X35", "11407396237", "CR PAN HD SCR M6X35 IS7483 SS8457S1-BL-B"], ["M6X40", "11395006403", "SL CH SCREW M6X40 IS1366 4.8 SS8451S2-Y"], ["M6X45", "11077596307", "H/FL BOLT M6X45 TS17130-8.8SS8457S1-BL-B"], ["M6X45", "11388596025", "CSK SCR M6X45 IS6761 12.9 SS8457S1-BL-B"], ["M6X50", "11385806509", "RD CSKSCR M6X50 4.8-H-JISB1111SS8451S2-Y"], ["M6X8", "11324506081", "HEX SCREW M6X8 IS1364P2-8.8-SS8451S2-Y"], ["M6X8", "11406706089", "CR PAN HD SCR M6X8 IS7483 SS8451S2-Y"], ["M8X12", "11324508122", "HEX SCREW M8X12 TS17100-8.8-SS8451S2-Y"], ["M8X15", "11333508151", "HEX SCREW M8X15 TS17070-8.8-SS8451S2-Y"], ["M8X16", "11384608169", "RSD CSK SCR M8X16 IS8911 4.8 SS8451S2-Y"], ["M8X16", "11405608164", "CR PAN HD SCREW M8X16 IS7483 SS8451-8C"], ["M8X18", "11406708189", "CR PAN HD SCREW M8X18 IS7483 SS8451S2-Y"], ["M8X20", "11323908208", "HEX SCREW M8X20 TS17100-8.8-SS9400"], ["M8X20", "11381208208", "SL CSK SCREW M8X20 IS1365 4.8 SS8451S2-Y"], ["M8X20", "11407308206", "CR PAN HD SCR M8X20 IS7483 SS8457S1-S-B"], ["M8X20", "11460508209", "BUTTON HD SCR M8X20 ISO 7380 12.9 SS9400"], ["M8X25", "11347596207", "HEX FL SCR M8X25 TS17130 8.8SS8457S1-S-C"], ["M8X25", "11388596050", "CSKSOC SCR M8X25 IS6761 12.9SS8457S1-BL-B"], ["M8X25", "11406708251", "CR PAN HD SCREW M8X25 IS7483 SS8451S2-Y"], ["M8X30", "11347796206", "H/FL SCR M8X30 TS17130-10.9SS8457S1-S-C"], ["M8X40", "11077596323", "FL BOLT M8X40 TS17130-8.8SS8457S1-BL-B"], ["M8X40", "11385808404", "RD CSKSCR M8X40-4.8-H-JISB1111SS8451S2-Y"], ["M8X45", "11385808455", "RD CSKSCR M8X45-4.8-H-JISB1111SS8451S2-Y"], ["ST2.9X13", "11497404136", "TAP.SCR C-ST2.9X13-TS17245 SS8451S2-Y"], ["ST2.9X9.5", "11497404098", "CR TAP SCR C-ST2.9X9.5 TS17245 SS8451S2-Y"], ["ST3.5X13", "11492498035", "CR PAN HD TAP SCR C-ST3.5X13 TS17245-A2-50"], ["ST3.5X25", "11492498418", "CR FL PAN HD TAP SCR C-ST3.5X25 TS17249 SS8451S2-Y"], ["ST3.5X9.5", "11498496042", "FLTAPSCR C-ST3.5X9.5 TS17249 SS8457S1-BL-B"], ["ST4.2X13", "11496208139", "TAPPING SCR C-ST4.2X13 IS7170 SS8451S2-Y"], ["ST4.2X13", "11496408138", "TAPPING SCR C-ST4.2X13 IS7173-SS8451S2-Y"], ["ST4.2X13", "11496508132", "TAPPING SCR C-ST4.2X13 IS7173 SS8451S2-B"], ["ST4.2X13", "11498296027", "SCR C-ST4.2X13 TS17247/A2-50/SS8451S2-B"], ["ST4.2X13", "11498496140", "FL TAPSCR C-ST4.2X13TS17249SS8457S1-BL-B"], ["ST4.2X16", "11492498477", "FL PAN HD TAP SCR C-ST4.2X16 TS17249 A2-50"], ["ST4.2X16", "11497508161", "TAP SCREW C-ST4.2X16 TS17245 SS8451S2-B"], ["ST4.2X19", "11492498051", "CR PANHD TAP SCR C-ST4.2X19TS17245-A2-50"], ["ST4.2X19", "571509138001", "CR PANHD TAP SCR C-ST4.2X19 TS17245 - SS316"], ["ST4.2X22", "11497896021", "CR CSK SCR C-ST4.2X22 TS17246 SS8451S2-B"], ["ST4.2X25", "11496208252", "TAPPING SCR C-ST4.2X25 IS7170 SS8451S2-Y"], ["ST4.2X25", "11496408251", "TAPPING SCR C-ST4.2X25 IS7173 SS8451S2-Y"], ["ST4.2X9.5", "11492498256", "CR FL PAN HD TAP SCR C-ST4.2X9.5 TS17249"], ["ST4.8X13", "11498496077", "TAP SCR C-ST4.8X13 TS17249 SS8457S1-BL-B"], ["ST4.8X16", "11492498302", "FL TAP SCR C-ST4.8X16 TS17249SS8451S2-Y"], ["ST4.8X16", "11492498485", "FL PAN HD TAP SCR C-ST4.8X16TS17249A2-50"], ["ST4.8X16", "11498496026", "FL TAPSCR C-ST4.8X16 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498496093", "FL TAPSCR C-ST4.8X19 TS17249 SS8457S1-BL-B"], ["ST4.8X19", "11498596012", "TAP SCR C-ST4.8X19 TS17245 SS8457S1-BL-"], ["ST4.8X19", "289481108001", "CR PANHD TAP SCR C-ST4.8X19 TS17245-A2-50"], ["ST4.8X22", "11492885225", "CSK TAP SCR C-ST4.8X22 TS17246 SS8451S2-Y"], ["ST4.8X22", "11497396109", "FL TAP SCR C-ST4.8X22 TS17249 SS8451S2-B"], ["ST4.8X22", "11497410225", "P/HD TAP.SCR C-ST4.8X22 TS17245 SS8451S2-Y"], ["ST4.8X22", "11498696017", "CSKTAPSCR C-ST4.8X22 TS17246 SS8457S1-BL-A"], ["ST4.8X22", "11498696050", "CSKTAP SCR C-ST4.8X22 TS17246 SS8457S1-BL-B"], ["ST4.8X25", "11492498183", "SCR C-ST4.8X25 S2-N ISO 10510 SS8451S2-B"], ["ST4.8X27", "11498596021", "TAP.SCR C-ST 4.8X27 TS17245SS8457S1-BL-B"], ["ST4.8X32", "11497396087", "FL TAP SCR C-ST4.8X32 TS17249 SS8451S2-B"], ["ST4.8X50", "11492410502", "CR PAN HD TAPPING SCR C-ST4.8X50 TS17245"], ["ST4.8X9.5", "11497310093", "P/HD TAPSCR C-ST4.8X9.5TS17249SS8451S2-Y"], ["ST4.8X9.5", "11498696041", "CR CSK SCR C-ST4.8X9.5 TS17246 SS8457S1-BL-B"], ["ST5.5X16", "11497312169", "FL TAP SCR C-ST5.5X16 TS17249 SS8451S2-Y"]];
 const $=i=>document.getElementById(i);
@@ -183,7 +192,7 @@ document.querySelector("nav").onclick=ev=>{const t=ev.target.dataset.t;if(!t)ret
 function resetP(){editE=null;for(const i of["pKg","pScrap"])$(i).value="";$("pSave").textContent="Save production";$("pCancel").hidden=true;$("pLot").disabled=false}
 function resetL(){editL=null;$("rf").reset();$("rDate").value=today();$("rLot").readOnly=false;$("rSave").textContent="Save RM lot";$("rCancel").hidden=true}
 $("pCancel").onclick=resetP;$("rCancel").onclick=resetL;
-async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy)return;busy=true;try{await fn();say(ok)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false}}
+async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy||refreshing)return say("Sync in progress. Please try Save again.",true);busy=true;readWarning="";try{await fn();say(readWarning||ok,!!readWarning)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false}}
 let overOk="";
 $("pf").onsubmit=ev=>{ev.preventDefault();const l=lots[$("pLot").value];if(!l)return say("Select a lot.",true);
 const multi=PARTS.filter(p=>p[0]===norm($("pSize").value)).length;if(multi&&!$("pPart").value)return say("Select the part number.",true);
@@ -325,11 +334,47 @@ db.doc("plating_cfg/main").onSnapshot(s=>{if(s.exists)cfg=s.data();plRender()},b
 db.collection("plating_days").limit(1000).onSnapshot(s=>{days={};for(const d of s.docs)days[d.id]=d.data();plRender()},bad)}
 $("dDate").value=$("cMonth").value=today();$("cMonth").value=$("rMonth").value=today().slice(0,7);plRender();
 render();
-async function call(c,body){const r=await fetch("api.php?c="+c,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});const j=await r.json();if(!r.ok)throw{code:j.error};return j}
+
+const settings=window.SPG_CONFIG||{};
+let client=null, startupError='', active=false, refreshing=false, readWarning='';
+const collections=['lots','sw_lots','plating_cfg','plating_days'];
+try {
+ if(!window.supabase?.createClient) throw new Error('Supabase library could not load. Check internet and refresh.');
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(settings.url||'')||!String(settings.key||'').startsWith('sb_publishable_')) throw new Error('Supabase is not configured. Check config.js.');
+ client=window.supabase.createClient(settings.url,settings.key);
+} catch(e){startupError=e.message;}
+function loginError(message){$('loginError').textContent=message||'';$('loginError').hidden=!message;}
+function lockApp(){active=false;db=null;$('spgApp').hidden=true;$('spgLogin').hidden=false;}
+async function call(c,body){
+ if(!client||!active)throw new Error('Sign in required');
+ if(!collections.includes(c))throw new Error('Invalid collection');
+ if(body){const {error}=await client.rpc('spg_write',{p_collection:c,p_id:body.id,p_op:body.op,p_data:body.data??null});if(error)throw error;return;}
+ const {data,error}=await client.rpc('spg_read',{p_collection:c});if(error)throw error;return data||{};
+}
 const seen={};
 function apply(c,j){const t=JSON.stringify(j);if(seen[c]===t)return;seen[c]=t;const n={};for(const[id,v]of Object.entries(j))n[id]={...v,id};if(c==="lots"){lots=n;render()}else if(c==="sw_lots"){wl=n;wRender()}else{if(c==="plating_days")days=j;else if(j.main)cfg=j.main;plRender()}}
-db={doc:p=>{const[c,id]=p.split("/"),send=async(op,data)=>apply(c,await call(c,{op,id,data}));return{get:async()=>({exists:!!(await call(c))[id]}),set:d=>send("set",d),update:d=>send("update",d),delete:()=>send("delete")}}};
+
+const adapter={doc:p=>{const[c,id]=p.split('/');const send=async(op,data)=>{
+ await call(c,{op,id,data});
+ // A failed read after a confirmed write must not be reported as a failed save.
+ try{apply(c,await call(c));}catch(e){readWarning='Saved on cloud, but refresh failed. Reload before entering again.';}
+};return{get:async()=>({exists:Object.prototype.hasOwnProperty.call(await call(c),id)}),set:d=>send('set',d),update:d=>send('update',d),delete:()=>send('delete')};}};
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}};
-async function refresh(){try{for(const c of["lots","sw_lots","plating_cfg","plating_days"])apply(c,await call(c));if(/Connecting|Cannot/.test($("msg").textContent))say("Connected. All PCs see the same data.")}catch(e){say("Cannot reach the website data. Check internet and hosting setup.",true)}}
-refresh();setInterval(refresh,10000);</script>
+
+async function refresh(){if(!active||refreshing||busy)return false;refreshing=true;try{
+ for(const c of collections){const j=await call(c);if(!active)return false;apply(c,j);}
+ db=adapter;
+ if(/Connecting|Cannot|refresh failed/.test($('msg').textContent))say('Connected. All PCs see the same data.');
+ return true;
+}catch(e){db=null;say('Cannot load shared data: '+(e.message||e.code||'Connection failed'),true);return false;}finally{refreshing=false;}}
+async function openSession(session){active=true;$('sessionEmail').textContent='Signed in: '+(session.user?.email||'Employee');$('spgLogin').hidden=true;$('spgApp').hidden=false;await refresh();}
+$('loginForm').onsubmit=async ev=>{ev.preventDefault();loginError('');$('loginButton').disabled=true;try{
+ if(!client)throw new Error(startupError||'Supabase is not configured. Check config.js.');
+ const {data,error}=await client.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)throw error;if(!data.session)throw new Error('No login session. Confirm your account.');$('loginPassword').value='';await openSession(data.session);
+}catch(e){lockApp();loginError(e.message||'Login failed.');}finally{$('loginButton').disabled=false;}};
+$('logoutButton').onclick=async()=>{if(!client)return;$('logoutButton').disabled=true;try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;lockApp();location.reload();}catch(e){say('Sign out failed: '+e.message,true);$('logoutButton').disabled=false;}};
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&active){lockApp();location.reload();}});}
+(async()=>{if(!client){loginError(startupError);return;}try{const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session)await openSession(data.session);}catch(e){loginError(e.message||'Session check failed.');}})();
+setInterval(refresh,10000);
+</script>
 </body></html>
