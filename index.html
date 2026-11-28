@@ -4,63 +4,78 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <style>
-/* Layout: shop-floor register. Title block, four tabs, form above ruled table */
-:root{--bg:#f3f5f7;--card:#fff;--fg:#17212b;--mut:#586674;--line:#c9d1da;--accent:#1f4e78;--on:#fff;--entry:#fff6d6;--bad:#a92222;--good:#1d6b45}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161c;--card:#19212a;--fg:#e4eaf0;--mut:#9baab8;--line:#33414f;--accent:#7fb2e0;--on:#0d1620;--entry:#2c2916;--bad:#ff8f87;--good:#79d3a5;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#11161c;--card:#19212a;--fg:#e4eaf0;--mut:#9baab8;--line:#33414f;--accent:#7fb2e0;--on:#0d1620;--entry:#2c2916;--bad:#ff8f87;--good:#79d3a5;color-scheme:dark}
-body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
-header{border:2px solid var(--accent);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;background:var(--card)}
-h1{font-size:18px;margin:0;color:var(--accent)}h2{font-size:16px;margin:20px 0 8px}small,.mut{color:var(--mut)}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-button{font:inherit;padding:8px 14px;border:1px solid var(--accent);background:var(--card);color:var(--accent);cursor:pointer}
-button.on,button.main{background:var(--accent);color:var(--on)}button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);padding:12px}
-label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);min-width:0}
-input,select{font:inherit;padding:8px;border:1px solid var(--line);background:var(--entry);color:var(--fg);width:100%;box-sizing:border-box}
-.wide{grid-column:1/-1}
-.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line)}
+/* Layout: branded top bar with logo, section switcher, pill tabs, cards. Navy and teal from the SPG logo */
+:root{--bg:#f2f4fa;--card:#fff;--fg:#182033;--mut:#5d6880;--line:#dfe3ee;--accent:#2b2477;--teal:#157f9f;--on:#fff;--soft:#eceefa;--entry:#fbfcff;--bad:#b3261e;--good:#146c43;--shadow:0 1px 2px #1820330f,0 6px 20px #1820330d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c2e;--fg:#e7eaf5;--mut:#9ea7c0;--line:#2d3350;--accent:#a9a3ff;--teal:#62c3de;--on:#14122e;--soft:#232845;--entry:#12162a;--bad:#ff9a92;--good:#7dd8a8;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c2e;--fg:#e7eaf5;--mut:#9ea7c0;--line:#2d3350;--accent:#a9a3ff;--teal:#62c3de;--on:#14122e;--soft:#232845;--entry:#12162a;--bad:#ff9a92;--good:#7dd8a8;--shadow:none;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 32px}
+body>*{max-width:1280px;margin-inline:auto}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:14px 18px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}.brand img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:12px;padding:3px;flex:none}
+h1{font-size:19px;line-height:1.25;margin:0;color:var(--accent);text-wrap:balance}.brand span{color:var(--mut);font-size:13px}
+header small{color:var(--mut);text-align:right}
+h2{font-size:15px;margin:24px 0 10px}small,.mut{color:var(--mut)}
+.seg{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px!important;background:var(--soft);padding:4px;border-radius:14px;margin-top:14px!important;align-items:stretch!important}
+@media (max-width:520px){header small{text-align:left}.brand img{width:52px;height:52px}h1{font-size:16px}.seg button{font-size:13px}}
+.seg button{border:0;background:transparent;padding:11px 6px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}nav button{border-radius:999px;border-color:var(--line);color:var(--mut)}
+button{font:inherit;font-weight:600;padding:9px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--accent);cursor:pointer;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.on,button.main,.seg button.on,nav button.on{background:var(--accent);border-color:var(--accent);color:var(--on)}button:disabled{opacity:.5;cursor:default}
+td button{padding:4px 10px;font-size:12px;border-radius:8px}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--mut);min-width:0}
+input,select{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--entry);color:var(--fg);width:100%;box-sizing:border-box}
+input:focus,select:focus{border-color:var(--teal)}input[readonly]{background:var(--soft)}
+.wide{grid-column:1/-1;min-width:0}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
-th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}th{color:var(--accent)}td.n{text-align:right}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;white-space:nowrap}
+th{background:var(--soft);color:var(--accent);font-size:12px}tr:last-child td{border-bottom:0}tr:hover td{background:var(--soft)}td.n{text-align:right}
 .neg{color:var(--bad);font-weight:700}.ok{color:var(--good)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
-.stats div{background:var(--card);border:1px solid var(--line);padding:10px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-#msg{min-height:22px;margin:8px 0;font-weight:600}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);color:var(--mut);font-size:13px}
+.stats b{display:block;font-size:22px;color:var(--fg);font-variant-numeric:tabular-nums;margin-top:4px}.stats b.neg{color:var(--bad)}
+#msg{min-height:22px;margin-top:10px;font-weight:600;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Simple sign-in in the original register style. */
 #spgLogin{max-width:440px;margin:8vh auto}#spgLogin h2{margin:0 0 12px}#spgLogin form{grid-template-columns:1fr}#loginError{white-space:pre-wrap;color:var(--bad);font-weight:600}#spgSession{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0}#spgSession small{overflow-wrap:anywhere}
+
+#spgApp{max-width:1280px;margin-inline:auto}#spgLogin header{margin-bottom:16px}
 </style></head><body>
 <div id="spgLogin"><header><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><div>Production and raw material lot tracking</div></div></header>
 <h2>Sign in</h2><form id="loginForm"><label>Email address<input id="loginEmail" type="email" autocomplete="username" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><div id="loginError" role="alert" hidden></div><button id="loginButton" class="main" type="submit">Sign in</button></form><small>Authorised users only</small></div>
 <div id="spgApp" hidden>
-<header><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><div>Production and raw material lot tracking</div></div><small>IATF 16949 : 2016<br>Doc No. SPG/PR/01</small></header>
+
+<header><div class="brand"><img src="data:image/png;base64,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" alt="SPG logo"><div><h1>SPG AUTO COMPONENTS PVT. LTD.</h1><span>Production, raw material and plating tracking</span></div></div><small>IATF 16949 : 2016<br>Doc No. SPG/PR/01</small></header>
 <div id="spgSession"><small id="sessionEmail"></small><button type="button" id="logoutButton">Sign out</button></div>
-<div class="bar" style="margin:12px 0 0"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
+<div class="bar seg"><button id="goBolt" class="on">Screw &amp; Bolt</button><button id="goSw">Spring Washer</button><button id="goPl">Plating</button></div>
 <div id="msg" role="status">Connecting to shared data…</div>
 <div id="bolt">
-<nav>
-<button data-t="prod" class="on">Production entry</button><button data-t="rm">RM incoming</button><button data-t="track">Lot tracking</button><button data-t="month">Monthly report</button>
-</nav>
+<nav><button data-t="rm" class="on">RM incoming</button><button data-t="forge">Forging</button><button data-t="thread">Threading</button><button data-t="bht">Heat treatment</button><button data-t="bst">Surface treatment</button><button data-t="track">Lot tracking</button><button data-t="month">Monthly report</button><button data-t="bmaster">Part master</button></nav>
 
-<section id="prod">
+<section id="prod" hidden>
 <form id="pf">
 <label>Date<input type="date" id="pDate" required></label>
 <label>Lot No.<select id="pLot" required></select></label>
 <label>Size (e.g. M12x30)<input id="pSize" required list="sizes" autocomplete="off"></label>
 <label>Part Number<select id="pPart"></select></label>
 <label class="wide">Description<input id="pDesc" readonly></label>
-<label>Operation<select id="pOp"><option>Forging</option><option>Heading</option><option>Threading</option><option>Trimming</option><option>Heat Treatment</option><option>Plating</option></select></label>
-<label>Machine name<input id="pMc"></label>
-<label>Production (Kg)<input id="pKg" type="number" step="0.001" min="0" inputmode="decimal" required></label>
-<label>Scrap (Kg) as on scale<input id="pScrap" type="number" step="0.001" min="0" max="100" inputmode="decimal"><small>624 g = 0.624</small></label>
+<label id="fOp">Operation<select id="pOp"><option>Forging</option><option>Heading</option><option>Threading</option><option>Trimming</option><option>Heat Treatment</option><option>Plating</option></select></label>
+<label id="fMc">Machine name<input id="pMc"></label>
+<label><span id="lKg">Production (Kg)</span><input id="pKg" type="number" step="0.001" min="0" inputmode="decimal" required></label>
+<label id="fScrap">Scrap (Kg) as on scale<input id="pScrap" type="number" step="0.001" min="0" max="100" inputmode="decimal"><small>624 g = 0.624</small></label>
 <label>1 Kg in pieces<input id="pPcs" type="number" step="1" min="0" inputmode="numeric"></label>
+<label id="fProc">Type of surface treatment<input id="pProc" placeholder="e.g. Zinc plating"></label><label id="fParty">Vendor / furnace<input id="pParty"></label><label id="fRef">Challan / batch no.<input id="pRef"></label>
 <div class="wide bar"><button class="main" id="pSave">Save production</button><button type="button" id="pCancel" hidden>Cancel edit</button></div>
 </form>
 <datalist id="sizes"></datalist>
-<h2>Latest entries</h2><div class="scroll"><table id="pt"></table></div>
+<h2 id="pHead">Latest entries</h2><div class="scroll"><table id="pt"></table></div>
 </section>
 
-<section id="rm" hidden>
+<section id="rm">
 <form id="rf">
 <label>Date received<input type="date" id="rDate" required></label>
 <label>RM Supplier Name<input id="rSup" required></label>
@@ -72,20 +87,28 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:n
 <h2>RM lots and balance</h2><div class="scroll"><table id="rt"></table></div>
 </section>
 
+<section id="bmaster" hidden><form id="f-bmaster"><label>Size<input id="mbSize" required placeholder="e.g. M14x40"></label><label>Part Number<input id="mbPart" required></label><label class="wide">Description<input id="mbDesc" required></label><div class="wide bar"><button class="main">Add to master</button></div></form>
+<h2>Screw &amp; bolt part list</h2><div class="bar"><label>Search<input id="mbQ" placeholder="Type size or part number"></label></div><div class="scroll"><table id="mbT"></table></div></section>
 <section id="track" hidden>
 <div class="bar"><label>Select Lot No. / RM size<select id="tLot"></select></label></div>
 <div id="tInfo" class="mut"></div><div class="stats" id="tStats"></div>
 <h2>All RM sizes in this lot number</h2><div class="scroll"><table id="tSizes"></table></div>
+<h2>Size wise: stage quantity and waiting</h2><div class="scroll"><table id="tStage"></table></div>
 <h2>Production entries for this RM size</h2><div class="scroll"><table id="tt"></table></div>
 </section>
 
 <section id="month" hidden>
 <div class="bar"><label>Month<input type="month" id="mMonth"></label><button id="dMonth">Download month (CSV)</button><button id="dRm">Download RM lots (CSV)</button><button id="dAll">Download all entries (CSV)</button></div>
+<div class="bar"><label>Size (blank = all sizes)<input id="rdSize" list="sizes" placeholder="e.g. M12x35" autocomplete="off"></label><button id="dReady">Download ready parts (CSV)</button></div>
+<div class="stats" id="rdStats"></div>
+<h2>Ready parts this month (surface treatment done)</h2><div class="scroll"><table id="rdT"></table></div>
+<h2>Ready parts month by month</h2><div class="scroll"><table id="rdM"></table></div>
+<h2>Day wise production</h2>
 <small>Quantity in Kg by date. CSV files open in Excel.</small><div class="scroll"><table id="mt"></table></div>
 </section>
 </div>
 <div id="sw" hidden>
-<nav><button data-s="wrm" class="on">RM incoming</button><button data-s="wcoil">Coiling</button><button data-s="wht">Heat treatment</button><button data-s="wst">Surface treatment</button><button data-s="wtrack">Lot tracking</button></nav>
+<nav><button data-s="wrm" class="on">RM incoming</button><button data-s="wcoil">Coiling</button><button data-s="wht">Heat treatment</button><button data-s="wst">Surface treatment</button><button data-s="wtrack">Lot tracking</button><button data-s="wmonth">Monthly report</button><button data-s="wmaster">Part master</button></nav>
 <section id="wrm">
 <form id="wf-rm">
 <label>Date received<input type="date" name="date" required></label><label>RM Supplier Name<input name="supplier" required placeholder="Bansal Wire"></label>
@@ -97,7 +120,7 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:n
 <label>Date<input type="date" name="date" required></label><label>RM Lot No.<select name="lotid" required></select></label>
 <label>Spring washer size<select name="wsize" required></select></label><label>Wire Size (mm)<select name="wire"></select><small data-note></small></label>
 <label>Coiling production (Kg)<input name="kg" type="number" step="0.001" min="0.001" required></label><label>Scrap (Kg) as on scale<input name="scrap" type="number" step="0.001" min="0" max="100"><small>624 g = 0.624</small></label><label>Machine name<input name="machine"></label>
-<label class="wide">Remarks<input name="remark"></label>
+<label>1 Kg in pieces<input name="pcs" type="number" step="any" min="0"></label><label class="wide">Remarks<input name="remark"></label>
 <div class="wide bar"><button class="main">Save coiling</button><button type="button" data-cancel hidden>Cancel edit</button></div></form>
 <h2>Latest coiling entries</h2><div class="scroll"><table id="wt-coil"></table></div></section>
 <section id="wht" hidden><form id="wf-ht">
@@ -119,6 +142,14 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:n
 <h2>All RM sizes in this lot number</h2><div class="scroll"><table id="wRms"></table></div>
 <h2>Washer size wise</h2><div class="scroll"><table id="wSizes"></table></div>
 <h2>Lot history</h2><div class="scroll"><table id="wHist"></table></div></section>
+<section id="wmaster" hidden><form id="f-wmaster"><label>Washer size<input id="mwSize" required placeholder="e.g. M30"></label><label>Wire size (mm)<input id="mwWire" required placeholder="e.g. 8x6 mm"></label><label>Part Number (optional)<input id="mwPart"></label><label>Description (optional)<input id="mwDesc"></label><div class="wide bar"><button class="main">Add to master</button></div></form>
+<h2>Spring washer size list</h2><div class="bar"><label>Search<input id="mwQ" placeholder="Type size or part number"></label></div><div class="scroll"><table id="mwT"></table></div></section>
+<section id="wmonth" hidden>
+<div class="bar"><label>Month<input type="month" id="wMonth"></label><label>Washer size (blank = all)<input id="wrSize" list="wsizes" placeholder="e.g. M10" autocomplete="off"></label><button id="wrCsv">Download ready washers (CSV)</button></div>
+<div class="stats" id="wrStats"></div>
+<h2>Ready washers this month (surface treatment done)</h2><div class="scroll"><table id="wrT"></table></div>
+<h2>Ready washers month by month</h2><div class="scroll"><table id="wrMon"></table></div>
+<h2>Day wise production (Kg)</h2><div class="scroll"><table id="wrD"></table></div></section>
 <datalist id="wsizes"></datalist>
 </div>
 <div id="pl" hidden>
@@ -156,29 +187,37 @@ const dmy=s=>String(s||"").split("-").reverse().join("-");
 const say=(t,bad)=>{$("msg").textContent=t;$("msg").className=bad?"neg":"ok"};
 let db=null,dl=null,lots={},canWrite=true,editE=null,editL=null,armed="",busy=false;
 const uses=o=>o==="Forging"||o==="Heading";
+const BS={forge:{name:"Forging",ops:["Forging","Heading"],kg:"Production (Kg)"},thread:{name:"Threading",ops:["Threading","Trimming"],kg:"Production (Kg)"},bht:{name:"Heat treatment",ops:["Heat Treatment"],kg:"Sent to heat treatment (Kg)"},bst:{name:"Surface treatment",ops:["Plating"],kg:"Sent for surface treatment (Kg)"}};
+let stg="forge";
+const stageOf=o=>Object.keys(BS).find(k=>BS[k].ops.includes(o))||"forge";
+const stKg=(a,k)=>Math.round(a.filter(e=>BS[k].ops.includes(e.op)).reduce((t,e)=>t+(+e.kg||0),0)*1000)/1000;
+function setStage(k){stg=k;const S=BS[k];$("pOp").innerHTML=S.ops.map(o=>`<option value="${o}">${o==="Plating"?"Surface treatment":o}</option>`).join("");$("lKg").textContent=S.kg;
+const late=k==="bht"||k==="bst";$("fOp").hidden=S.ops.length<2;$("fMc").hidden=late;$("fScrap").hidden=late;$("fParty").hidden=!late;$("fRef").hidden=!late;$("fProc").hidden=k!=="bst";$("pHead").textContent="Latest "+S.name.toLowerCase()+" entries";$("pSave").textContent=editE?"Save changes":"Save "+S.name.toLowerCase()}
 const entries=l=>Object.entries(l.entries||{}).filter(([,e])=>e).map(([id,e])=>({id,...e,lotId:l.id,lot:label(l)}));
 const all=()=>Object.values(lots).flatMap(entries).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
 function totals(l,skip){let made=0,scrap=0;for(const e of entries(l))if(uses(e.op)&&e.id!==skip){made+=+e.kg||0;scrap+=+e.scrap||0}return{made,scrap,bal:Math.round((l.kg-made-scrap)*1000)/1000}}
 const table=(id,head,rows,empty)=>{$(id).innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.join("")||`<tr><td colspan="${head.length}" class="mut">${esc(empty)}</td></tr>`)};
 const td=v=>"<td>"+esc(v)+"</td>",num=(v,c="")=>`<td class="n ${c}">${esc(v)}</td>`;
 const acts=(k,id,lot)=>canWrite?`<td><button data-a="e${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">Edit</button> <button data-a="d${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">${armed===k+id?"Tap again to delete":"Delete"}</button></td>`:"<td></td>";
-const PH=["Date","Lot No.","Size","Part Number","Description","Operation","Machine","Kg","Nos","Scrap Kg","Scrap %"];
+const PH=["Date","Lot No.","Size","Part Number","Description","Operation","Machine","Kg","Nos","Scrap Kg","Scrap %","Vendor","Process","Challan"];
 const nos=e=>e.pcs?Math.round(e.kg*e.pcs):"";
 const pct=e=>e.kg>0?(100*(e.scrap||0)/e.kg).toFixed(2)+"%":"";
-const prow=e=>td(dmy(e.date))+td(e.lot)+td(e.size)+td(e.part)+td(e.desc)+td(e.op)+td(e.machine)+num(f(e.kg))+num(nos(e))+num(f(e.scrap))+num(pct(e));
+const prow=e=>td(dmy(e.date))+td(e.lot)+td(e.size)+td(e.part)+td(e.desc)+td(e.op==="Plating"?"Surface treatment":e.op)+td(e.machine)+num(f(e.kg))+num(nos(e))+num(f(e.scrap))+num(pct(e))+td(e.party)+td(e.process)+td(e.ref);
 function options(sel,first){const v=sel.value;sel.innerHTML=`<option value="">${first}</option>`+Object.values(lots).sort((a,b)=>a.lot.localeCompare(b.lot)).map(l=>`<option value="${esc(l.id)}">${esc(label(l))} (balance ${f(totals(l).bal)} kg)</option>`).join("");sel.value=lots[v]?v:""}
 function monthData(){const m=$("mMonth").value,g=new Map();for(const e of all())if(String(e.date).startsWith(m)){const k=[e.size,e.part,e.desc,e.op,e.machine,e.lot];const id=JSON.stringify(k);if(!g.has(id))g.set(id,{k,d:Array(31).fill(0),kg:0,nos:0,scrap:0});const r=g.get(id);r.d[+e.date.slice(8)-1]+=+e.kg;r.kg+=+e.kg;r.nos+=+nos(e)||0;r.scrap+=+e.scrap||0}
 return{head:["Size","Part Number","Description","Operation","Machine","Lot No.",...Array.from({length:31},(_,i)=>String(i+1)),"Total Kg","Total Nos","Scrap Kg"],rows:[...g.values()].map(r=>[...r.k,...r.d.map(x=>x?f(x):""),f(r.kg),r.nos||"",f(r.scrap)])}}
 function render(){
 options($("pLot"),"Select lot");options($("tLot"),"Select lot");
-table("pt",[...PH,""],all().slice(0,50).map(e=>"<tr>"+prow(e)+acts("p",e.id,e.lotId)+"</tr>"),"No production yet. Add an RM lot first, then save production here.");
+table("pt",[...PH,""],all().filter(e=>stageOf(e.op)===stg).slice(0,50).map(e=>"<tr>"+prow(e)+acts("p",e.id,e.lotId)+"</tr>"),"No entries for this stage yet. Add the RM lot first.");
 table("rt",["Date","Supplier","Lot No.","RM size / grade","Received Kg","Made Kg","Scrap Kg","Balance Kg",""],Object.values(lots).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(l=>{const t=totals(l);return"<tr>"+td(dmy(l.date))+td(l.supplier)+td(l.lot)+td(l.size)+num(f(l.kg))+num(f(t.made))+num(f(t.scrap))+num(f(t.bal),t.bal<0?"neg":"")+acts("l",l.id,l.id)+"</tr>"}),"No RM lots yet. Save the first one with the form above.");
 const l=lots[$("tLot").value];
 $("tInfo").textContent=l?`Supplier: ${l.supplier} | Received: ${dmy(l.date)} | Rod: ${l.size||"not entered"}`:"Choose a lot to see its full history.";
-if(l){const t=totals(l);$("tStats").innerHTML=[["RM received",l.kg],["Bolt / screw made",t.made],["Scrap",t.scrap],["Balance RM",t.bal]].map(([a,v])=>`<div>${a}<b class="${v<0?"neg":""}">${f(v)} kg</b></div>`).join("")}else $("tStats").innerHTML="";
+if(l){const t=totals(l),a=entries(l),[F,T,H,S]=["forge","thread","bht","bst"].map(k=>stKg(a,k)),d=(x,y)=>Math.round((x-y)*1000)/1000;
+$("tStats").innerHTML=[["RM received",l.kg],["Forging production",F],["Forging scrap",t.scrap],["RM balance",t.bal],["Threading",T],["Waiting for threading",d(F,T)],["Heat treatment",H],["Waiting for heat treatment",d(T,H)],["Surface treatment",S],["Waiting for surface treatment",d(H,S)]].map(([n,v])=>`<div>${n}<b class="${v<0?"neg":""}">${f(v)} kg</b></div>`).join("")}else $("tStats").innerHTML="";
+table("tStage",["Size","Part Number","Forging Kg","Threading Kg","Heat treatment Kg","Surface treatment Kg"],l?[...new Set(entries(l).map(e=>JSON.stringify([norm(e.size),e.part])))].map(z=>{const a=entries(l).filter(e=>JSON.stringify([norm(e.size),e.part])===z),[size,part]=JSON.parse(z);return"<tr>"+td(size)+td(part)+Object.keys(BS).map(k=>num(f(stKg(a,k)))).join("")+"</tr>"}):[],"No entries to show.");
 table("tSizes",["RM size","Received Kg","Made Kg","Scrap Kg","Balance Kg"],l?[...Object.values(lots).filter(x=>x.lot===l.lot).map(x=>{const t=totals(x);return[x.size||"-",x.kg,t.made,t.scrap,t.bal]})].map(r=>"<tr>"+td(r[0])+r.slice(1).map(v=>num(f(v),v<0?"neg":"")).join("")+"</tr>"):[],"Choose a lot.");
 table("tt",PH,l?entries(l).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>"<tr>"+prow(e)+"</tr>"):[],"No entries to show.");
-const m=monthData();table("mt",m.head,m.rows.map(r=>"<tr>"+r.map(td).join("")+"</tr>"),"No production in this month.");
+readyRender();const m=monthData();table("mt",m.head,m.rows.map(r=>"<tr>"+r.map(td).join("")+"</tr>"),"No production in this month.");
 }
 function part(keep){const s=norm($("pSize").value),m=PARTS.filter(p=>p[0]===s);
 $("pPart").innerHTML=(m.length===1?"":`<option value="">${m.length?"Select ("+m.length+" choices)":s?"Size not in part list":"Type size first"}</option>`)+m.map(p=>`<option value="${esc(p[1])}">${esc(p[1])} - ${esc(p[2])}</option>`).join("");
@@ -186,36 +225,55 @@ if(keep)$("pPart").value=keep;desc()}
 function desc(){const p=PARTS.find(p=>p[0]===norm($("pSize").value)&&p[1]===$("pPart").value);$("pDesc").value=p?p[2]:""}
 $("sizes").innerHTML=[...new Set(PARTS.map(p=>p[0]))].map(s=>`<option value="${esc(s)}">`).join("");
 $("pSize").addEventListener("input",()=>part());$("pPart").addEventListener("change",desc);part();
-$("pDate").value=$("rDate").value=today();$("mMonth").value=today().slice(0,7);
+$("pDate").value=$("rDate").value=today();setStage("forge");$("mMonth").value=today().slice(0,7);
 $("tLot").onchange=$("mMonth").onchange=render;
-document.querySelector("nav").onclick=ev=>{const t=ev.target.dataset.t;if(!t)return;for(const b of document.querySelectorAll("#bolt nav button")){b.classList.toggle("on",b.dataset.t===t);$(b.dataset.t).hidden=b.dataset.t!==t}};
-function resetP(){editE=null;for(const i of["pKg","pScrap"])$(i).value="";$("pSave").textContent="Save production";$("pCancel").hidden=true;$("pLot").disabled=false}
+document.querySelector("nav").onclick=ev=>{const t=ev.target.dataset.t;if(!t)return;if(BS[t]){if(editE)resetP();setStage(t)}for(const b of document.querySelectorAll("#bolt nav button"))b.classList.toggle("on",b.dataset.t===t);for(const x of["rm","prod","track","month","bmaster"])$(x).hidden=x!==(BS[t]?"prod":t);render()};
+function resetP(){editE=null;for(const i of["pKg","pScrap","pRef"])$(i).value="";$("pSave").textContent="Save "+BS[stg].name.toLowerCase();$("pCancel").hidden=true;$("pLot").disabled=false}
 function resetL(){editL=null;$("rf").reset();$("rDate").value=today();$("rLot").readOnly=false;$("rSave").textContent="Save RM lot";$("rCancel").hidden=true}
 $("pCancel").onclick=resetP;$("rCancel").onclick=resetL;
 async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy||refreshing)return say("Sync in progress. Please try Save again.",true);busy=true;readWarning="";try{await fn();say(readWarning||ok,!!readWarning)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false}}
 let overOk="";
 $("pf").onsubmit=ev=>{ev.preventDefault();const l=lots[$("pLot").value];if(!l)return say("Select a lot.",true);
 const multi=PARTS.filter(p=>p[0]===norm($("pSize").value)).length;if(multi&&!$("pPart").value)return say("Select the part number.",true);
-const e={date:$("pDate").value,size:$("pSize").value.trim(),part:$("pPart").value,desc:$("pDesc").value,op:$("pOp").value,machine:$("pMc").value.trim(),kg:+$("pKg").value,scrap:+$("pScrap").value,pcs:+$("pPcs").value};
+const e={date:$("pDate").value,size:$("pSize").value.trim(),part:$("pPart").value,desc:$("pDesc").value,op:$("pOp").value,machine:$("pMc").value.trim(),kg:+$("pKg").value,scrap:$("fScrap").hidden?0:+$("pScrap").value,pcs:+$("pPcs").value,party:$("fParty").hidden?"":$("pParty").value.trim(),process:$("fProc").hidden?"":$("pProc").value.trim(),ref:$("fRef").hidden?"":$("pRef").value.trim()};if($("fMc").hidden)e.machine="";
 const id=editE||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const left=totals(l,editE).bal-(uses(e.op)?e.kg+e.scrap:0),key=JSON.stringify([l.id,e]);
-if(left<-0.0005&&overOk!==key){overOk=key;return say(`This is ${f(-left)} kg more than the RM balance of lot ${l.lot}. Check the weight. Press Save again to keep it.`,true)}
-write(async()=>{await db.doc("lots/"+l.id).update({entries:{[id]:e}});resetP()},"Production saved.")};
+const st=stageOf(e.op),prev={thread:"forge",bht:"thread",bst:"bht"}[st],same=entries(l).filter(x=>x.id!==editE&&norm(x.size)===norm(e.size)&&x.part===e.part);
+const left=Math.round((st==="forge"?totals(l,editE).bal-e.kg-e.scrap:stKg(same,prev)-stKg(same,st)-e.kg)*1000)/1000,key=JSON.stringify([l.id,e]);
+if(left<0&&overOk!==key){overOk=key;return say(`This is ${f(-left)} kg more than ${st==="forge"?"the RM balance of lot "+l.lot:"the "+BS[prev].name.toLowerCase()+" quantity waiting for this size"}. Check it. Press Save again to keep it.`,true)}
+write(async()=>{await db.doc("lots/"+l.id).update({entries:{[id]:e}});resetP()},BS[stg].name+" saved.")};
 $("rf").onsubmit=ev=>{ev.preventDefault();const lot=$("rLot").value.trim().toUpperCase(),size=$("rSize").value.trim(),id=editL||lotId(lot,size);
 const d={lot,date:$("rDate").value,supplier:$("rSup").value.trim(),size:$("rSize").value.trim(),kg:+$("rKg").value};
 if(!lot)return say("Enter the lot number.",true);
 if(dup(lots,lot,size,editL))return say("Lot "+lot+" already has this RM size. Use Edit to change it.",true);
 write(async()=>{const ref=db.doc("lots/"+id);if(editL)await ref.update(d);else{if((await ref.get()).exists)throw{code:"lot "+lot+" already exists, use Edit"};await ref.set({...d,entries:{}})}const more=!editL;resetL();if(more){$("rLot").value=d.lot;$("rSup").value=d.supplier;$("rDate").value=d.date}},"RM saved. For another size in this lot, enter the size and Kg, then Save.")};
 document.body.addEventListener("click",ev=>{const{a,id,lot}=ev.target.dataset;if(!a)return;const l=lots[lot];if(!l)return;
-if(a==="ep"){const e=l.entries[id];editE=id;$("pLot").value=lot;$("pLot").disabled=true;$("pDate").value=e.date;$("pSize").value=e.size;part(e.part);$("pOp").value=e.op;$("pMc").value=e.machine;$("pKg").value=e.kg;$("pScrap").value=e.scrap;$("pPcs").value=e.pcs||"";$("pSave").textContent="Save changes";$("pCancel").hidden=false;$("pf").scrollIntoView()}
+if(a==="ep"){const e=l.entries[id];editE=id;setStage(stageOf(e.op));for(const b of document.querySelectorAll("#bolt nav button"))b.classList.toggle("on",b.dataset.t===stg);render();$("pProc").value=e.process||"";$("pParty").value=e.party||"";$("pRef").value=e.ref||"";$("pLot").value=lot;$("pLot").disabled=true;$("pDate").value=e.date;$("pSize").value=e.size;part(e.part);$("pOp").value=e.op;$("pMc").value=e.machine;$("pKg").value=e.kg;$("pScrap").value=e.scrap;$("pPcs").value=e.pcs||"";$("pSave").textContent="Save changes";$("pCancel").hidden=false;$("pf").scrollIntoView()}
 if(a==="el"){editL=lot;$("rLot").value=l.lot;$("rLot").readOnly=true;$("rDate").value=l.date;$("rSup").value=l.supplier;$("rSize").value=l.size;$("rKg").value=l.kg;$("rSave").textContent="Save changes";$("rCancel").hidden=false;$("rf").scrollIntoView()}
 if(a==="dp"||a==="dl"){const k=a[1]+id;if(a==="dl"&&entries(l).length)return say("This lot has production entries. Delete those first.",true);
 if(armed!==k){armed=k;return render()}armed="";write(()=>a==="dp"?db.doc("lots/"+lot).update({entries:{[id]:null}}):db.doc("lots/"+lot).delete(),"Deleted.")}});
+const gkey=e=>JSON.stringify([norm(e.size),e.part||""]);
+function readyData(){const q=norm($("rdSize").value),A=all(),w={},months={},sel=new Map();
+for(const e of A)if(+e.pcs>0&&+e.kg>0){const k=gkey(e),x=w[k]||(w[k]={kg:0,n:0});x.kg+=+e.kg;x.n+=e.kg*e.pcs}
+const count=e=>+e.pcs>0?e.kg*e.pcs:w[gkey(e)]?e.kg*w[gkey(e)].n/w[gkey(e)].kg:null;
+for(const e of A){if(q&&norm(e.size)!==q)continue;const st=stageOf(e.op),mon=String(e.date).slice(0,7),k=gkey(e);
+if(st==="bst"){const id=mon+k,x=months[id]||(months[id]={mon,size:norm(e.size),part:e.part,kg:0,nos:0,miss:false});x.kg+=+e.kg;const n=count(e);if(n===null)x.miss=true;else x.nos+=n}
+if(mon!==$("mMonth").value)continue;let r=sel.get(k);if(!r){r={size:norm(e.size),part:e.part,desc:e.desc,forge:0,thread:0,bht:0,bst:0,nos:0,miss:false,lots:new Set()};sel.set(k,r)}
+r[st]+=+e.kg;if(st==="bst"){r.lots.add(e.lot);const n=count(e);if(n===null)r.miss=true;else r.nos+=n}}
+return{rows:[...sel.values()].sort((a,b)=>a.size.localeCompare(b.size)),months:Object.values(months).sort((a,b)=>b.mon.localeCompare(a.mon)||a.size.localeCompare(b.size))}}
+const pieces=r=>r.miss?"Enter 1 Kg in pieces":Math.round(r.nos).toLocaleString("en-IN");
+const RH=["Size","Part Number","Description","Forging Kg","Threading Kg","Heat treatment Kg","Ready Kg","Ready Nos","Lot Nos. of ready parts"];
+const rrow=r=>[r.size,r.part,r.desc,f(r.forge),f(r.thread),f(r.bht),f(r.bst),pieces(r),[...r.lots].join(", ")];
+function readyRender(){const d=readyData(),kg=d.rows.reduce((a,r)=>a+r.bst,0),miss=d.rows.some(r=>r.miss),n=d.rows.reduce((a,r)=>a+r.nos,0);
+$("rdStats").innerHTML=`<div>Ready this month<b>${f(kg)} kg</b></div><div>Ready pieces${miss?" (incomplete)":""}<b>${Math.round(n).toLocaleString("en-IN")} nos</b></div>`;
+table("rdT",RH,d.rows.map(r=>"<tr>"+rrow(r).map(td).join("")+"</tr>"),"No entries for this month and size.");
+table("rdM",["Month","Size","Part Number","Ready Kg","Ready Nos"],d.months.map(r=>"<tr>"+[r.mon.split("-").reverse().join("-"),r.size,r.part,f(r.kg),pieces(r)].map(td).join("")+"</tr>"),"No surface treatment entries yet.")}
+$("rdSize").oninput=readyRender;
+$("dReady").onclick=()=>save("SPG_ready_parts_"+$("mMonth").value+".csv",RH,readyData().rows.map(rrow));
 const cell=v=>{let s=String(v??"");if(/^[=+@-]/.test(s)&&isNaN(+s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
 async function save(name,head,rows){if(!dl)return say("Download is not available in this view.",true);try{await dl.save({filename:name,data:"﻿"+[head,...rows].map(r=>r.map(cell).join(",")).join("\r\n")})}catch(e){if(e.code!=="declined")say("Download failed. Try again.",true)}}
 $("dMonth").onclick=()=>{const m=monthData();save("SPG_production_"+$("mMonth").value+".csv",m.head,m.rows)};
 $("dRm").onclick=()=>save("SPG_RM_lots_"+today()+".csv",["Date","Supplier","Lot No.","RM size","Received Kg","Made Kg","Scrap Kg","Balance Kg"],Object.values(lots).map(l=>{const t=totals(l);return[l.date,l.supplier,l.lot,l.size,f(l.kg),f(t.made),f(t.scrap),f(t.bal)]}));
-$("dAll").onclick=()=>save("SPG_entries_"+today()+".csv",PH,all().map(e=>[e.date,e.lot,e.size,e.part,e.desc,e.op,e.machine,f(e.kg),nos(e),f(e.scrap),pct(e)]));
+$("dAll").onclick=()=>save("SPG_entries_"+today()+".csv",PH,all().map(e=>[e.date,e.lot,e.size,e.part,e.desc,e.op,e.machine,f(e.kg),nos(e),f(e.scrap),pct(e),e.party,e.process,e.ref]));
 const WS=[["M3", "1.3x0.8 mm"], ["M3.5", "1.3x0.8 mm"], ["M4", "1.5x0.9 mm"], ["M5", "1.8x1.2 mm"], ["M6", "2.5x1.6 mm"], ["M6 C", "2.5x1.6 mm"], ["M8", "3x2 mm"], ["M8", "2.4x1.2 mm"], ["M8 C", "3x2 mm"], ["M10", "3.5x2.2 mm"], ["M10 C", "3.5x2.2 mm"], ["M10 H", "4x2.5 mm"], ["10 SQ", "2.5x2.5 mm"], ["M12", "4x2.5 mm"], ["M14", "4.5x3 mm"], ["M16", "5x3.5 mm"], ["M18", "5x3.5 mm"], ["M20", "6x4 mm"], ["30 Sq", "6x6 mm"], ["1/2\"", "4.4x3.2 mm"], ["1/4\"", "2.8x1.6 mm"], ["1/4\" Sq", "1.6x1.6 mm"], ["3/4\"", "6x4 mm"], ["3/16\"", "1.6x1.2 mm"], ["5/16\"", "3.2x2 mm"], ["5/16\" Sq", "2x2 mm"], ["9/16\"", "4.8x3.6 mm"], ["5/8\"", "6x4 mm"], ["5/8\" SQ", "3.6x3.6 mm"], ["3/8\"", "3.6x2.4 mm"], ["3/8\" H", "3.7x3 mm"], ["7/16\"", "4.5x3 mm"], ["M22", "6x4 mm"], ["M24", "7x5 mm"], ["M27", "7x5 mm"]];
 const wname=v=>{const m=WS.find(x=>norm(x[0])===norm(v));return m?m[0]:norm(v)};
 const wires=v=>WS.filter(x=>norm(x[0])===norm(v)).map(x=>x[1]);
@@ -240,7 +298,7 @@ const r3=n=>Math.round(n*1000)/1000,wf=k=>$("wf-"+k);
 const wbtn=(k,id,lot)=>canWrite?`<td><button data-w="e" data-k="${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">Edit</button> <button data-w="d" data-k="${k}" data-id="${esc(id)}" data-lot="${esc(lot)}">${wArm===k+id?"Tap again to delete":"Delete"}</button></td>`:"<td></td>";
 const WH=["Date","Stage","RM Lot No.","Washer size","Wire size","Kg","Scrap Kg","Machine / Vendor","Process","Challan","Remarks"];
 const wvals=e=>[dmy(e.date),ST[e.stage],e.lot,e.wsize,wr(e),f(e.kg),e.stage==="coil"?f(e.scrap):"",e.machine||e.party||"",e.process||"",e.ref||"",e.remark||""];
-function wRender(){
+function wRender(){wReady();
 const L=Object.values(wl).sort((a,b)=>String(b.date).localeCompare(String(a.date))),A=L.flatMap(wE);
 for(const s of[wf("coil").lotid,wf("ht").lotid,wf("st").lotid,$("wLot")]){const v=s.value;s.innerHTML='<option value="">Select lot</option>'+L.map(l=>`<option value="${esc(l.id)}">${esc(label(l))}</option>`).join("");s.value=wl[v]?v:""}
 for(const k of["coil","ht","st"])wSize(k);
@@ -276,6 +334,25 @@ for(const k of["coil","ht","st"]){const m=wf(k);m.wsize.onchange=()=>wMatch(k);m
 $("wd").onclick=()=>save("SPG_spring_washer_"+today()+".csv",["RM date","Supplier","RM size","RM received Kg",...WH],Object.values(wl).flatMap(l=>{const h=[l.date,l.supplier,l.size,f(l.kg)],a=wE(l);return a.length?a.map(e=>[...h,...wvals(e)]):[[...h,"","",l.lot]]}));
 const SEC=[["goBolt","bolt"],["goSw","sw"],["goPl","pl"]];for(const[b,show]of SEC)$(b).onclick=()=>{for(const[bb,x]of SEC){$(x).hidden=x!==show;$(bb).classList.toggle("on",x===show)}};
 function swStart(){db.collection("sw_lots").limit(1000).onSnapshot(s=>{wl={};for(const d of s.docs)wl[d.id]={...d.data(),id:d.id};wRender()},()=>say("Spring washer data could not be loaded. Reload the page.",true))}
+function wReadyData(){const q=norm($("wrSize").value),A=Object.values(wl).flatMap(wE),key=e=>JSON.stringify([e.wsize,wr(e)]),w={},months={},sel=new Map();
+for(const e of A)if(e.stage==="coil"&&+e.pcs>0&&+e.kg>0){const x=w[key(e)]||(w[key(e)]={kg:0,n:0});x.kg+=+e.kg;x.n+=e.kg*e.pcs}
+const count=e=>w[key(e)]?e.kg*w[key(e)].n/w[key(e)].kg:null,add=(r,e)=>{const n=count(e);if(n===null)r.miss=true;else r.nos+=n};
+for(const e of A){if(q&&norm(e.wsize)!==q)continue;const mon=String(e.date).slice(0,7),k=key(e);
+if(e.stage==="st"){const x=months[mon+k]||(months[mon+k]={mon,size:e.wsize,wire:wr(e),kg:0,nos:0,miss:false});x.kg+=+e.kg;add(x,e)}
+if(mon!==$("wMonth").value)continue;let r=sel.get(k);if(!r){r={size:e.wsize,wire:wr(e),coil:0,ht:0,st:0,nos:0,miss:false,lots:new Set()};sel.set(k,r)}
+r[e.stage]+=+e.kg;if(e.stage==="st"){r.lots.add(e.lot);add(r,e)}}
+const days=new Map();for(const e of A){if((q&&norm(e.wsize)!==q)||!String(e.date).startsWith($("wMonth").value))continue;const k=JSON.stringify([e.wsize,wr(e),ST[e.stage],e.lot]);let r=days.get(k);if(!r){r={k:JSON.parse(k),d:Array(31).fill(0)};days.set(k,r)}r.d[+e.date.slice(8)-1]+=+e.kg}
+return{rows:[...sel.values()].sort((a,b)=>a.size.localeCompare(b.size)),months:Object.values(months).sort((a,b)=>b.mon.localeCompare(a.mon)||a.size.localeCompare(b.size)),days:[...days.values()]}}
+const wRH=["Washer size","Wire size","Coiling Kg","Heat treatment Kg","Ready Kg","Ready Nos","Lot Nos. of ready washers"];
+const wrow=r=>[r.size,r.wire,f(r.coil),f(r.ht),f(r.st),pieces(r),[...r.lots].join(", ")];
+function wReady(){const d=wReadyData(),kg=d.rows.reduce((a,r)=>a+r.st,0),miss=d.rows.some(r=>r.miss),n=d.rows.reduce((a,r)=>a+r.nos,0);
+$("wrStats").innerHTML=`<div>Ready this month<b>${f(kg)} kg</b></div><div>Ready pieces${miss?" (incomplete)":""}<b>${Math.round(n).toLocaleString("en-IN")} nos</b></div>`;
+table("wrT",wRH,d.rows.map(r=>"<tr>"+wrow(r).map(td).join("")+"</tr>"),"No entries for this month and size.");
+table("wrMon",["Month","Washer size","Wire size","Ready Kg","Ready Nos"],d.months.map(r=>"<tr>"+[r.mon.split("-").reverse().join("-"),r.size,r.wire,f(r.st??r.kg),pieces(r)].map(td).join("")+"</tr>"),"No surface treatment entries yet.");
+table("wrD",["Washer size","Wire size","Stage","Lot No.",...Array.from({length:31},(_,i)=>String(i+1))],d.days.map(r=>"<tr>"+[...r.k,...r.d.map(x=>x?f(x):"")].map(td).join("")+"</tr>"),"No production in this month.")}
+$("wMonth").value=today().slice(0,7);$("wMonth").onchange=$("wrSize").oninput=wReady;
+$("wrCsv").onclick=()=>save("SPG_ready_washers_"+$("wMonth").value+".csv",wRH,wReadyData().rows.map(wrow));
+
 wRender();
 
 let days={},cfg={chem:{},mult:40,unitRate:10.47,manCost:1290,men:2},runs=[],monthSet=false,delArm="",dayDirty=false,rateDirty=false;
@@ -333,11 +410,33 @@ function plStart(){const bad=()=>say("Plating data could not be loaded. Reload t
 db.doc("plating_cfg/main").onSnapshot(s=>{if(s.exists)cfg=s.data();plRender()},bad);
 db.collection("plating_days").limit(1000).onSnapshot(s=>{days={};for(const d of s.docs)days[d.id]=d.data();plRender()},bad)}
 $("dDate").value=$("cMonth").value=today();$("cMonth").value=$("rMonth").value=today().slice(0,7);plRender();
-render();
 
+const BASE_B=PARTS.slice(),BASE_W=WS.slice();let added={parts_bolt:{},parts_washer:{}},mArm="";
+const live=k=>Object.entries(added[k]||{}).filter(([,v])=>v);
+function mRender(){
+PARTS.splice(0,PARTS.length,...BASE_B,...live("parts_bolt").map(([,v])=>[norm(v.size),v.part,v.desc]));
+WS.splice(0,WS.length,...BASE_W,...live("parts_washer").map(([,v])=>[v.size,v.wire]));
+$("sizes").innerHTML=[...new Set(PARTS.map(p=>p[0]))].map(x=>`<option value="${esc(x)}">`).join("");part($("pPart").value);
+$("wsizes").innerHTML=[...new Set(WS.map(x=>x[0]))].map(x=>`<option value="${esc(x)}">`).join("");
+for(const k of["coil","ht","st"]){const w=wf(k).wire.value;wSize(k);wFill(k,w)}
+const show=(tid,qid,key,head,base,own)=>{const q=norm($(qid).value),all=[...live(key).map(([id,v])=>({id,c:own(v)})),...base.map(c=>({c}))].filter(r=>!q||norm(r.c.join(" ")).includes(q));
+table(tid,[...head,"Added by you"],all.map(r=>"<tr>"+head.map((_,i)=>td(r.c[i]||"")).join("")+(r.id&&canWrite?`<td><button data-m="${key}" data-id="${esc(r.id)}">${mArm===r.id?"Tap again to delete":"Delete"}</button></td>`:`<td>${r.id?"Yes":""}</td>`)+"</tr>"),"No match.")};
+show("mbT","mbQ","parts_bolt",["Size","Part Number","Description"],BASE_B,v=>[v.size,v.part,v.desc]);
+show("mwT","mwQ","parts_washer",["Washer size","Wire size","Part Number","Description"],BASE_W,v=>[v.size,v.wire,v.part,v.desc])}
+async function mSave(key,id,val){const ref=db.doc("masters/"+key),d={items:{[id]:val}};if((await ref.get()).exists)await ref.update(d);else await ref.set(d)}
+function mAdd(form,key,build,same){$(form).onsubmit=ev=>{ev.preventDefault();const v=build();if(Object.values(v.need).some(x=>!x))return say("Fill in all required boxes.",true);if(same(v.item))return say("This part is already in the master list.",true);
+write(async()=>{await mSave(key,Date.now().toString(36)+Math.random().toString(36).slice(2,6),v.item);$(form).reset()},"Added to part master. You can now select it in entries.")}}
+const val=i=>$(i).value.trim();
+mAdd("f-bmaster","parts_bolt",()=>{const item={size:norm(val("mbSize")),part:val("mbPart"),desc:val("mbDesc")};return{item,need:item}},v=>PARTS.some(p=>p[0]===v.size&&p[1]===v.part));
+mAdd("f-wmaster","parts_washer",()=>{const item={size:val("mwSize").replace(/\s+/g," "),wire:val("mwWire"),part:val("mwPart"),desc:val("mwDesc")};return{item,need:{size:item.size,wire:item.wire}}},v=>WS.some(x=>norm(x[0])===norm(v.size)&&dim(x[1])===dim(v.wire)));
+$("mbQ").oninput=$("mwQ").oninput=mRender;
+document.body.addEventListener("click",ev=>{const{m,id}=ev.target.dataset;if(!m)return;if(mArm!==id){mArm=id;return mRender()}mArm="";write(()=>db.doc("masters/"+m).update({items:{[id]:null}}),"Removed from master. Saved entries are not changed.")});
+function mStart(){db.collection("masters").limit(10).onSnapshot(s=>{added={parts_bolt:{},parts_washer:{}};for(const d of s.docs)added[d.id]=d.data().items||{};mRender()},()=>say("Part master could not be loaded. Reload the page.",true))}
+mRender();
+render();
 const settings=window.SPG_CONFIG||{};
 let client=null, startupError='', active=false, refreshing=false, readWarning='';
-const collections=['lots','sw_lots','plating_cfg','plating_days'];
+const collections=['lots','sw_lots','plating_cfg','plating_days','masters'];
 try {
  if(!window.supabase?.createClient) throw new Error('Supabase library could not load. Check internet and refresh.');
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(settings.url||'')||!String(settings.key||'').startsWith('sb_publishable_')) throw new Error('Supabase is not configured. Check config.js.');
@@ -352,7 +451,7 @@ async function call(c,body){
  const {data,error}=await client.rpc('spg_read',{p_collection:c});if(error)throw error;return data||{};
 }
 const seen={};
-function apply(c,j){const t=JSON.stringify(j);if(seen[c]===t)return;seen[c]=t;const n={};for(const[id,v]of Object.entries(j))n[id]={...v,id};if(c==="lots"){lots=n;render()}else if(c==="sw_lots"){wl=n;wRender()}else{if(c==="plating_days")days=j;else if(j.main)cfg=j.main;plRender()}}
+function apply(c,j){const t=JSON.stringify(j);if(seen[c]===t)return;seen[c]=t;const n={};for(const[id,v]of Object.entries(j))n[id]={...v,id};if(c==="lots"){lots=n;render()}else if(c==="sw_lots"){wl=n;wRender()}else if(c==="masters"){added={parts_bolt:{},parts_washer:{}};for(const[id,v]of Object.entries(j))added[id]=v.items||{};mRender()}else{if(c==="plating_days")days=j;else if(j.main)cfg=j.main;plRender()}}
 
 const adapter={doc:p=>{const[c,id]=p.split('/');const send=async(op,data)=>{
  await call(c,{op,id,data});
