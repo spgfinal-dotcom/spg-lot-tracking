@@ -84,7 +84,7 @@ body[data-spg-locked] > :not(header):not(#spgLogin):not(script){display:none!imp
 <h2>RM lots and balance</h2><div class="scroll"><table id="rt"></table></div>
 </section>
 
-<section id="bmaster" hidden><form id="f-bmaster"><label>Size<input id="mbSize" required placeholder="e.g. M14x40"></label><label>Part Number<input id="mbPart" required></label><label class="wide">Description<input id="mbDesc" required></label><div class="wide bar"><button class="main">Add to master</button></div></form>
+<section id="bmaster" hidden><p id="operatorBoltNotice" class="mut" hidden>View only. The administrator manages the part master.</p><form id="f-bmaster"><label>Size<input id="mbSize" required placeholder="e.g. M14x40"></label><label>Part Number<input id="mbPart" required></label><label class="wide">Description<input id="mbDesc" required></label><div class="wide bar"><button class="main">Add to master</button></div></form>
 <h2>Screw &amp; bolt part list</h2><div class="bar"><label>Search<input id="mbQ" placeholder="Type size or part number"></label></div><div class="scroll"><table id="mbT"></table></div></section>
 <section id="track" hidden>
 <div class="bar"><label>Select Lot No. / RM size<select id="tLot"></select></label></div>
@@ -139,7 +139,7 @@ body[data-spg-locked] > :not(header):not(#spgLogin):not(script){display:none!imp
 <h2>All RM sizes in this lot number</h2><div class="scroll"><table id="wRms"></table></div>
 <h2>Washer size wise</h2><div class="scroll"><table id="wSizes"></table></div>
 <h2>Lot history</h2><div class="scroll"><table id="wHist"></table></div></section>
-<section id="wmaster" hidden><form id="f-wmaster"><label>Washer size<input id="mwSize" required placeholder="e.g. M30"></label><label>Wire size (mm)<input id="mwWire" required placeholder="e.g. 8x6 mm"></label><label>Part Number (optional)<input id="mwPart"></label><label>Description (optional)<input id="mwDesc"></label><div class="wide bar"><button class="main">Add to master</button></div></form>
+<section id="wmaster" hidden><p id="operatorWasherNotice" class="mut" hidden>View only. The administrator manages the part master.</p><form id="f-wmaster"><label>Washer size<input id="mwSize" required placeholder="e.g. M30"></label><label>Wire size (mm)<input id="mwWire" required placeholder="e.g. 8x6 mm"></label><label>Part Number (optional)<input id="mwPart"></label><label>Description (optional)<input id="mwDesc"></label><div class="wide bar"><button class="main">Add to master</button></div></form>
 <h2>Spring washer size list</h2><div class="bar"><label>Search<input id="mwQ" placeholder="Type size or part number"></label></div><div class="scroll"><table id="mwT"></table></div></section>
 <section id="wmonth" hidden>
 <div class="bar"><label>Month<input type="month" id="wMonth"></label><label>Washer size (blank = all)<input id="wrSize" list="wsizes" placeholder="e.g. M10" autocomplete="off"></label><button id="wrCsv">Download ready washers (CSV)</button></div>
@@ -158,13 +158,13 @@ body[data-spg-locked] > :not(header):not(#spgLogin):not(script){display:none!imp
 <section id="pmonth" hidden><div class="bar"><label>Month<input type="month" id="rMonth"></label><button id="plCsv">Download month (CSV)</button></div>
 <div class="stats" id="mStats"></div><h2>Production and cost by plating type</h2><div class="scroll"><table id="mType"></table></div>
 <h2>Chemical used</h2><div class="scroll"><table id="mChem"></table></div><h2>Day wise</h2><div class="scroll"><table id="mDay"></table></div></section>
-<section id="pday" hidden><form id="df">
+<section id="pday" hidden><p id="operatorDayNotice" class="mut" hidden>This day is already saved. Only the administrator can change it. Select a new date to enter data.</p><form id="df">
 <label>Date<input type="date" id="dDate" required></label><label>No. of workers<input type="number" id="dMen" min="0"></label><label>Manpower cost for the day (Rs)<input type="number" id="dMan" min="0" step="0.01"></label>
 <label>Meter start (kWh)<input type="number" id="dS" min="0" step="0.1"></label><label>Meter end (kWh)<input type="number" id="dE" min="0" step="0.1"></label><label class="wide">Remarks<input id="dRem"></label>
 <div class="wide"><b>Production</b><div class="scroll"><table id="dRuns"></table></div><button type="button" id="dAdd">Add production line</button></div>
 <div class="wide"><b>Chemical used today (ML or grams)</b></div><div class="wide" id="dChem" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px"></div>
 <div class="wide bar"><button class="main">Save day</button><button type="button" id="dDel">Delete this day</button></div></form></section>
-<section id="prate" hidden><form id="rtf"><div class="wide scroll"><table id="rtT"></table></div>
+<section id="prate" hidden><p id="operatorRateNotice" class="mut" hidden>View only. Chemical rates and electricity settings are managed by the administrator.</p><form id="rtf"><div class="wide scroll"><table id="rtT"></table></div>
 <label>New chemical name<input id="nName"></label><label>Rate per Kg / Litre (Rs)<input id="nRate" type="number" min="0" step="0.01"></label><label>Used for<select id="nGroup"></select></label>
 <label>Electricity rate per unit (Rs)<input id="gUnit" type="number" step="0.01" min="0"></label><label>Meter multiplying factor<input id="gMult" type="number" min="1" step="1"></label>
 <div class="wide bar"><button class="main">Save rates</button></div></form></section>
@@ -181,7 +181,7 @@ const dup=(set,lot,size,self)=>Object.values(set).some(l=>l.id!==self&&l.lot===l
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const dmy=s=>String(s||"").split("-").reverse().join("-");
 const say=(t,bad)=>{$("msg").textContent=t;$("msg").className=bad?"neg":"ok"};
-let db=null,dl=null,lots={},canWrite=true,editE=null,editL=null,armed="",busy=false;
+let db=null,dl=null,lots={},canWrite=false,editE=null,editL=null,armed="",busy=false;
 const uses=o=>o==="Forging"||o==="Heading";
 const BS={forge:{name:"Forging",ops:["Forging","Heading"],kg:"Production (Kg)"},thread:{name:"Threading",ops:["Threading","Trimming"],kg:"Production (Kg)"},bht:{name:"Heat treatment",ops:["Heat Treatment"],kg:"Sent to heat treatment (Kg)"},bst:{name:"Surface treatment",ops:["Plating"],kg:"Sent for surface treatment (Kg)"}};
 let stg="forge";
@@ -250,7 +250,7 @@ const d={lot,date:$("rDate").value,supplier:$("rSup").value.trim(),size:$("rSize
 if(!lot)return say("Enter the lot number.",true);
 if(dup(lots,lot,size,editL))return say("Lot "+lot+" already has this RM size. Use Edit to change it.",true);
 write(async()=>{const ref=db.doc("lots/"+id);if(editL)await ref.update(d);else{if((await ref.get()).exists)throw{code:"lot "+lot+" already exists, use Edit"};await ref.set({...d,entries:{}})}const more=!editL;resetL();if(more){$("rLot").value=d.lot;$("rSup").value=d.supplier;$("rDate").value=d.date}},"RM saved. For another size in this lot, enter the size and Kg, then Save.")};
-document.body.addEventListener("click",ev=>{const{a,id,lot}=ev.target.dataset;if(!a)return;const l=lots[lot];if(!l)return;
+document.body.addEventListener("click",ev=>{const{a,id,lot}=ev.target.dataset;if(!a||!canWrite)return;const l=lots[lot];if(!l)return;
 if(a==="ep"){const e=l.entries[id];editE=id;setStage(stageOf(e.op));for(const b of document.querySelectorAll("#bolt nav button"))b.classList.toggle("on",b.dataset.t===stg);render();$("pProc").value=e.process||"";$("pParty").value=e.party||"";$("pRef").value=e.ref||"";$("pLot").value=lot;$("pLot").disabled=true;$("pDate").value=e.date;$("pSize").value=e.size;part(e.part);$("pOp").value=e.op;$("pMc").value=e.machine;$("pKg").value=e.kg;$("pScrap").value=e.scrap;$("pPcs").value=e.pcs||"";$("pSave").textContent="Save changes";$("pCancel").hidden=false;$("pf").scrollIntoView()}
 if(a==="el"){editL=lot;$("rLot").value=l.lot;$("rLot").readOnly=true;$("rDate").value=l.date;$("rSup").value=l.supplier;$("rSize").value=l.size;$("rKg").value=l.kg;$("rSave").textContent="Save changes";$("rCancel").hidden=false;$("rf").scrollIntoView()}
 if(a==="dp"||a==="dl"){const k=a[1]+id;if(a==="dl"&&entries(l).length)return say("This lot has production entries. Delete those first.",true);
@@ -390,19 +390,27 @@ function loadDay(){const d=days[$("dDate").value];dayDirty=false;delArm="";$("dD
 const prev=Object.values(days).filter(x=>x.date<$("dDate").value&&x.mEnd).sort((a,b)=>b.date.localeCompare(a.date))[0];
 runs=d?(d.runs||[]).map(r=>({...r})):[{size:"",type:TYPES[0],product:"",qty:""}];runTable();
 $("dMen").value=d?d.men:cfg.men;$("dMan").value=d?d.manCost:cfg.manCost;$("dS").value=d?d.mStart??"":prev?.mEnd??"";$("dE").value=d?.mEnd??"";$("dRem").value=d?.remarks||"";
-$("dChem").innerHTML=chems().map(([k,c])=>`<label>${esc(c.name)}<input type="number" min="0" step="0.001" data-c="${esc(k)}" value="${esc(d?.use?.[k]??"")}"></label>`).join("")||'<span class="mut">Add chemicals in Chemical rates first.</span>'}
+$("dChem").innerHTML=chems().map(([k,c])=>`<label>${esc(c.name)}<input type="number" min="0" step="0.001" data-c="${esc(k)}" value="${esc(d?.use?.[k]??"")}"></label>`).join("")||'<span class="mut">Add chemicals in Chemical rates first.</span>';applyRoleControls()}
+function applyRoleControls(){
+ const lockedDay=!canWrite&&Object.prototype.hasOwnProperty.call(days,$("dDate").value);
+ for(const el of $("df").querySelectorAll("input,select,button"))if(el.id!=="dDate")el.disabled=lockedDay;
+ $("dDel").hidden=!canWrite||!days[$("dDate").value];
+ $("operatorDayNotice").hidden=!lockedDay;
+ for(const id of ["rtf","f-bmaster","f-wmaster"]){for(const el of $(id).querySelectorAll("input,select,button"))el.disabled=!canWrite;}
+ for(const id of ["operatorRateNotice","operatorBoltNotice","operatorWasherNotice"])$(id).hidden=canWrite;
+}
 const gopts=v=>["COMMON",...types()].map(g=>`<option value="${esc(g)}"${g===v?" selected":""}>${g==="COMMON"?"All plating":esc(g)}</option>`).join("");
-function rateTable(){rateDirty=false;table("rtT",["Chemical","Used for","Rate Rs per Kg / L","Action"],chems().map(([k,c])=>`<tr><td>${esc(c.name)}</td><td><select data-g="${esc(k)}" aria-label="Used for">${gopts(c.group)}</select></td><td><input type="number" min="0" step="0.01" data-v="${esc(k)}" aria-label="Rate" value="${esc(c.rate)}"></td><td>${canWrite?`<button type="button" data-chem-delete="${esc(k)}" style="color:var(--bad);border-color:var(--bad)" aria-label="Delete ${esc(c.name)}">Delete</button>`:""}</td></tr>`),"No chemicals yet.");$("nGroup").innerHTML=gopts("COMMON");$("gUnit").value=cfg.unitRate;$("gMult").value=cfg.mult}
+function rateTable(){rateDirty=false;table("rtT",["Chemical","Used for","Rate Rs per Kg / L","Action"],chems().map(([k,c])=>`<tr><td>${esc(c.name)}</td><td><select data-g="${esc(k)}" aria-label="Used for">${gopts(c.group)}</select></td><td><input type="number" min="0" step="0.01" data-v="${esc(k)}" aria-label="Rate" value="${esc(c.rate)}"></td><td>${canWrite?`<button type="button" data-chem-delete="${esc(k)}" style="color:var(--bad);border-color:var(--bad)" aria-label="Delete ${esc(c.name)}">Delete</button>`:""}</td></tr>`),"No chemicals yet.");$("nGroup").innerHTML=gopts("COMMON");$("gUnit").value=cfg.unitRate;$("gMult").value=cfg.mult;applyRoleControls()}
 function plRender(){const latest=Object.keys(days).sort().pop();if(!monthSet&&latest){monthSet=true;$("cMonth").value=$("rMonth").value=latest.slice(0,7)}
-const v=$("cType").value;$("cType").innerHTML=types().map(t=>`<option>${esc(t)}</option>`).join("");if(v)$("cType").value=v;calc();report();if(!dayDirty)loadDay();if(!rateDirty)rateTable()}
+const v=$("cType").value;$("cType").innerHTML=types().map(t=>`<option>${esc(t)}</option>`).join("");if(v)$("cType").value=v;calc();report();if(!dayDirty)loadDay();if(!rateDirty)rateTable();applyRoleControls()}
 $("pl").addEventListener("click",ev=>{const d=ev.target.dataset;if(d.p){for(const b of document.querySelectorAll("#pl nav button")){b.classList.toggle("on",b.dataset.p===d.p);$(b.dataset.p).hidden=b.dataset.p!==d.p}}if(d.x!==undefined){runs.splice(+d.x,1);dayDirty=true;runTable()}});
 $("df").addEventListener("input",ev=>{const d=ev.target.dataset;if(ev.target.id==="dDate")return;dayDirty=true;if(d.r!==undefined)runs[+d.r][d.f]=ev.target.value});
 $("dDate").onchange=loadDay;$("dAdd").onclick=()=>{runs.push({size:"",type:TYPES[0],product:"",qty:""});dayDirty=true;runTable()};
-$("df").onsubmit=ev=>{ev.preventDefault();const date=$("dDate").value,use={},rates={},opt=i=>$(i).value===""?null:+$(i).value;
+$("df").onsubmit=ev=>{ev.preventDefault();if(!canWrite&&Object.prototype.hasOwnProperty.call(days,$("dDate").value))return say("This day is already saved. Contact the administrator to edit.",true);const date=$("dDate").value,use={},rates={},opt=i=>$(i).value===""?null:+$(i).value;
 for(const i of $("dChem").querySelectorAll("input"))if(+i.value>0){const k=i.dataset.c;use[k]=+i.value;rates[k]=days[date]?.rates?.[k]??cfg.chem[k].rate}
 const r=runs.filter(x=>+x.qty>0).map(x=>({...x,qty:+x.qty})),s=opt("dS"),e=opt("dE");
 if(!r.length&&!Object.keys(use).length)return say("Enter production or chemical use.",true);if(s!==null&&e!==null&&e<s)return say("Meter end is less than meter start.",true);
-write(async()=>{await db.doc("plating_days/"+date).set({date,runs:r,use,rates,men:+$("dMen").value,manCost:+$("dMan").value,mStart:s,mEnd:e,mult:days[date]?.mult??cfg.mult,unitRate:days[date]?.unitRate??cfg.unitRate,remarks:$("dRem").value.trim()});dayDirty=false},"Plating day saved.")};
+write(async()=>{await db.doc("plating_days/"+date).set({date,runs:r,use,rates,men:+$("dMen").value,manCost:+$("dMan").value,mStart:s,mEnd:e,mult:days[date]?.mult??cfg.mult,unitRate:days[date]?.unitRate??cfg.unitRate,remarks:$("dRem").value.trim()});dayDirty=false;if(!readWarning)loadDay()},"Plating day saved.")};
 $("dDel").onclick=()=>{const date=$("dDate").value;if(delArm!==date){delArm=date;$("dDel").textContent="Tap again to delete "+dmy(date);return}write(async()=>{await db.doc("plating_days/"+date).delete();dayDirty=false;loadDay()},"Deleted.")};
 $("rtf").addEventListener("input",()=>rateDirty=true);
 // Delete only the chosen chemical master key; never rewrite historical days.
@@ -421,7 +429,7 @@ $("rtT").addEventListener("click",ev=>{
  },"Chemical deleted: "+c.name+". Other saved records are unchanged.");
 });
 
-$("rtf").onsubmit=ev=>{ev.preventDefault();const chem={};for(const i of $("rtT").querySelectorAll("[data-v]"))chem[i.dataset.v]={rate:+i.value};for(const i of $("rtT").querySelectorAll("[data-g]"))chem[i.dataset.g].group=i.value;
+$("rtf").onsubmit=ev=>{ev.preventDefault();if(!canWrite)return say("Only the administrator can change rates.",true);const chem={};for(const i of $("rtT").querySelectorAll("[data-v]"))chem[i.dataset.v]={rate:+i.value};for(const i of $("rtT").querySelectorAll("[data-g]"))chem[i.dataset.g].group=i.value;
 const n=$("nName").value.trim();if(n){const k=n.toLowerCase().replace(/[^a-z0-9]+/g,"-");if(cfg.chem[k])return say("This chemical is already listed.",true);chem[k]={name:n,rate:+$("nRate").value,group:$("nGroup").value,order:Date.now()}}
 write(async()=>{const ref=db.doc("plating_cfg/main"),d={chem,unitRate:+$("gUnit").value,mult:+$("gMult").value};if((await ref.get()).exists)await ref.update(d);else await ref.set({...cfg,...d});rateDirty=false;$("nName").value=$("nRate").value="";if(!readWarning)rateTable()},"Rates saved. New days use these rates; saved days keep their old rates.")};
 for(const i of["cType","cKg","cMonth","cProd"])$(i).addEventListener("input",calc);$("rMonth").onchange=report;
@@ -444,13 +452,13 @@ table(tid,[...head,"Added by you"],all.map(r=>"<tr>"+head.map((_,i)=>td(r.c[i]||
 show("mbT","mbQ","parts_bolt",["Size","Part Number","Description"],BASE_B,v=>[v.size,v.part,v.desc]);
 show("mwT","mwQ","parts_washer",["Washer size","Wire size","Part Number","Description"],BASE_W,v=>[v.size,v.wire,v.part,v.desc])}
 async function mSave(key,id,val){const ref=db.doc("masters/"+key),d={items:{[id]:val}};if((await ref.get()).exists)await ref.update(d);else await ref.set(d)}
-function mAdd(form,key,build,same){$(form).onsubmit=ev=>{ev.preventDefault();const v=build();if(Object.values(v.need).some(x=>!x))return say("Fill in all required boxes.",true);if(same(v.item))return say("This part is already in the master list.",true);
+function mAdd(form,key,build,same){$(form).onsubmit=ev=>{ev.preventDefault();if(!canWrite)return say("Only the administrator can change part master.",true);const v=build();if(Object.values(v.need).some(x=>!x))return say("Fill in all required boxes.",true);if(same(v.item))return say("This part is already in the master list.",true);
 write(async()=>{await mSave(key,Date.now().toString(36)+Math.random().toString(36).slice(2,6),v.item);$(form).reset()},"Added to part master. You can now select it in entries.")}}
 const val=i=>$(i).value.trim();
 mAdd("f-bmaster","parts_bolt",()=>{const item={size:norm(val("mbSize")),part:val("mbPart"),desc:val("mbDesc")};return{item,need:item}},v=>PARTS.some(p=>p[0]===v.size&&p[1]===v.part));
 mAdd("f-wmaster","parts_washer",()=>{const item={size:val("mwSize").replace(/\s+/g," "),wire:val("mwWire"),part:val("mwPart"),desc:val("mwDesc")};return{item,need:{size:item.size,wire:item.wire}}},v=>WS.some(x=>norm(x[0])===norm(v.size)&&dim(x[1])===dim(v.wire)));
 $("mbQ").oninput=$("mwQ").oninput=mRender;
-document.body.addEventListener("click",ev=>{const{m,id}=ev.target.dataset;if(!m)return;if(mArm!==id){mArm=id;return mRender()}mArm="";write(()=>db.doc("masters/"+m).update({items:{[id]:null}}),"Removed from master. Saved entries are not changed.")});
+document.body.addEventListener("click",ev=>{const{m,id}=ev.target.dataset;if(!m||!canWrite)return;if(mArm!==id){mArm=id;return mRender()}mArm="";write(()=>db.doc("masters/"+m).update({items:{[id]:null}}),"Removed from master. Saved entries are not changed.")});
 function mStart(){db.collection("masters").limit(10).onSnapshot(s=>{added={parts_bolt:{},parts_washer:{}};for(const d of s.docs)added[d.id]=d.data().items||{};mRender()},()=>say("Part master could not be loaded. Reload the page.",true))}
 mRender();
 render();
@@ -463,7 +471,7 @@ try {
  client=window.supabase.createClient(settings.url,settings.key);
 } catch(e){startupError=e.message;}
 function loginError(message){$('loginError').textContent=message||'';$('loginError').hidden=!message;}
-function lockApp(){active=false;db=null;document.body.setAttribute('data-spg-locked','');$('spgLogin').hidden=false;}
+function lockApp(){active=false;canWrite=false;db=null;document.body.setAttribute('data-spg-locked','');$('spgLogin').hidden=false;}
 async function call(c,body){
  if(!client||!active)throw new Error('Sign in required');
  if(!collections.includes(c))throw new Error('Invalid collection');
@@ -486,7 +494,16 @@ async function refresh(){if(!active||refreshing||busy)return false;refreshing=tr
  if(/Connecting|Cannot|refresh failed/.test($('msg').textContent))say('Connected. All PCs see the same data.');
  return true;
 }catch(e){db=null;say('Cannot load shared data: '+(e.message||e.code||'Connection failed'),true);return false;}finally{refreshing=false;}}
-async function openSession(session){active=true;$('sessionEmail').textContent='Signed in: '+(session.user?.email||'Employee');$('spgLogin').hidden=true;document.body.removeAttribute('data-spg-locked');await refresh();}
+async function openSession(session){
+ const {data:role,error}=await client.rpc('spg_access_role');
+ if(error||!['admin','operator'].includes(role))throw new Error(error?.message||'Account access not configured. Contact administrator.');
+ canWrite=role==='admin';
+ $('sessionEmail').textContent='Signed in: '+(session.user?.email||'Employee')+' | '+(canWrite?'Administrator':'Data Entry Operator');
+ active=true;
+ if(!await refresh()){lockApp();throw new Error('Cannot load shared data. Please sign in again.');}
+ render();wRender();mRender();plRender();applyRoleControls();
+ $('spgLogin').hidden=true;document.body.removeAttribute('data-spg-locked');
+}
 $('loginForm').onsubmit=async ev=>{ev.preventDefault();loginError('');$('loginButton').disabled=true;try{
  if(!client)throw new Error(startupError||'Supabase is not configured. Check config.js.');
  const {data,error}=await client.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)throw error;if(!data.session)throw new Error('No login session. Confirm your account.');$('loginPassword').value='';await openSession(data.session);
