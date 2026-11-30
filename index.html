@@ -292,7 +292,7 @@ document.querySelector("nav").onclick=ev=>{const t=ev.target.dataset.t;if(!t)ret
 function resetP(){editE=null;for(const i of["pKg","pScrap","pRef"])$(i).value="";$("pSave").textContent="Save "+BS[stg].name.toLowerCase();$("pCancel").hidden=true;$("pLot").disabled=false}
 function resetL(){editL=null;$("rf").reset();$("rDate").value=today();$("rLot").readOnly=false;$("rSave").textContent="Save RM lot";$("rCancel").hidden=true}
 $("pCancel").onclick=resetP;$("rCancel").onclick=resetL;
-async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy)return;busy=true;try{readWarning='';await fn();say(readWarning||ok,!!readWarning)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false}}
+async function write(fn,ok){if(!db)return say("Shared data is not available, so nothing was saved.",true);if(busy)return;busy=true;writeEpoch++;try{readWarning='';await fn();say(readWarning||ok,!!readWarning)}catch(e){say("Not saved. Check your internet and access, then try again. ("+(e.code||e.message)+")",true)}finally{busy=false;writeEpoch++}}
 let overOk="";
 $("pf").onsubmit=ev=>{ev.preventDefault();const l=lots[$("pLot").value];if(!l)return say("Select a lot.",true);
 const multi=PARTS.filter(p=>p[0]===norm($("pSize").value)).length;if(multi&&!$("pPart").value)return say("Select the part number.",true);
@@ -521,6 +521,12 @@ mRender();
 render();
 const settings=window.SPG_CONFIG||{};
 let client=null, startupError='', active=false, refreshing=false, readWarning='';
+// Poll only visible tabs; use a single timer and back off after a failed read.
+const SYNC_INTERVAL=30000, MAX_RETRY=300000;
+let syncTimer=null,lastSync=0,retryDelay=SYNC_INTERVAL,writeEpoch=0;
+function cancelSync(){if(syncTimer!==null){clearTimeout(syncTimer);syncTimer=null;}}
+function scheduleSync(delay=SYNC_INTERVAL){cancelSync();if(active&&!document.hidden){syncTimer=setTimeout(()=>{syncTimer=null;refresh();},delay);}}
+
 const collections=['lots','sw_lots','plating_cfg','plating_days','masters'];
 try {
  if(!window.supabase?.createClient) throw new Error('Supabase library could not load. Check internet and refresh.');
@@ -528,7 +534,7 @@ try {
  client=window.supabase.createClient(settings.url,settings.key);
 } catch(e){startupError=e.message;}
 function loginError(message){$('loginError').textContent=message||'';$('loginError').hidden=!message;}
-function lockApp(){active=false;canWrite=false;db=null;document.body.setAttribute('data-spg-locked','');$('spgLogin').hidden=false;}
+function lockApp(){active=false;cancelSync();lastSync=0;canWrite=false;db=null;document.body.setAttribute('data-spg-locked','');$('spgLogin').hidden=false;}
 async function call(c,body){
  if(!client||!active)throw new Error('Sign in required');
  if(!collections.includes(c))throw new Error('Invalid collection');
@@ -545,19 +551,42 @@ const adapter={doc:p=>{const[c,id]=p.split('/');const send=async(op,data)=>{
 };return{get:async()=>({exists:Object.prototype.hasOwnProperty.call(await call(c),id)}),set:d=>send('set',d),update:d=>send('update',d),delete:()=>send('delete')};}};
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}};
 
-async function refresh(){if(!active||refreshing||busy)return false;refreshing=true;try{
- for(const c of collections){const j=await call(c);if(!active)return false;apply(c,j);}
- db=adapter;
- if(/Connecting|Cannot|refresh failed/.test($('msg').textContent))say('Connected. All PCs see the same data.');
- return true;
-}catch(e){db=null;say('Cannot load shared data: '+(e.message||e.code||'Connection failed'),true);return false;}finally{refreshing=false;}}
+async function refresh({initial=false}={}){
+ if(!active)return false;
+ if(refreshing)return false;
+ if(!initial&&document.hidden)return false;
+ if(busy){scheduleSync();return false;}
+ cancelSync();refreshing=true;const epoch=writeEpoch;
+ let delay=SYNC_INTERVAL;
+ try{
+  for(const c of collections){
+   if(!active||busy||epoch!==writeEpoch||(!initial&&document.hidden))return false;
+   const j=await call(c);
+   // Ignore reads that raced with a local write or sign-out.
+   if(!active||busy||epoch!==writeEpoch||(!initial&&document.hidden))return false;
+   apply(c,j);
+  }
+  db=adapter;lastSync=Date.now();retryDelay=SYNC_INTERVAL;
+  if(/Connecting|Cannot|refresh failed/.test($('msg').textContent))say('Connected. All PCs see the same data.');
+  return true;
+ }catch(e){
+  if(active&&epoch===writeEpoch&&!busy){db=null;say('Cannot load shared data: '+(e.message||e.code||'Connection failed'),true);delay=retryDelay=Math.min(MAX_RETRY,retryDelay*2);}
+  return false;
+ }finally{refreshing=false;scheduleSync(delay);}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){cancelSync();return;}
+ if(!active||refreshing)return;
+ const elapsed=Date.now()-lastSync;
+ if(!lastSync||elapsed>=SYNC_INTERVAL)refresh();else scheduleSync(SYNC_INTERVAL-elapsed);
+});
 async function openSession(session){
  const {data:role,error}=await client.rpc('spg_access_role');
  if(error||!['admin','operator'].includes(role))throw new Error(error?.message||'Account access not configured. Contact administrator.');
  canWrite=role==='admin';
  $('sessionEmail').textContent='Signed in: '+(session.user?.email||'Employee')+' | '+(canWrite?'Administrator':'Data Entry Operator');
  active=true;
- if(!await refresh()){lockApp();throw new Error('Cannot load shared data. Please sign in again.');}
+ if(!await refresh({initial:true})){lockApp();throw new Error('Cannot load shared data. Please sign in again.');}
  render();wRender();mRender();plRender();applyRoleControls();
  $('spgLogin').hidden=true;document.body.removeAttribute('data-spg-locked');
 }
@@ -568,6 +597,6 @@ $('loginForm').onsubmit=async ev=>{ev.preventDefault();loginError('');$('loginBu
 $('logoutButton').onclick=async()=>{if(!client)return;$('logoutButton').disabled=true;try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;lockApp();location.reload();}catch(e){say('Sign out failed: '+e.message,true);$('logoutButton').disabled=false;}};
 if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&active){lockApp();location.reload();}});}
 (async()=>{if(!client){loginError(startupError);return;}try{const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session)await openSession(data.session);}catch(e){loginError(e.message||'Session check failed.');}})();
-setInterval(refresh,10000);
+// Refresh scheduling is handled by refresh() and visibilitychange.
 </script>
 </body></html>
